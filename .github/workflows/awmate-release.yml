@@ -61,7 +61,7 @@ jobs:
           AWMATE_CLI_TITLE: AWMate
           OPENCODE_CHANNEL: dev
           OPENCODE_VERSION: ${{ needs.version.outputs.version }}
-        run: bun run script/build.ts --single --baseline --skip-install
+        run: bun run script/build.ts --single --baseline --skip-install --skip-web-ui
 
       - name: Build AWMate desktop
         working-directory: packages/desktop
@@ -163,9 +163,9 @@ jobs:
           OPENCODE_VERSION: ${{ needs.version.outputs.version }}
         run: |
           if [ "${{ matrix.arch }}" = "x64" ]; then
-            bun run script/build.ts --single --baseline --skip-install
+            bun run script/build.ts --single --baseline --skip-install --skip-web-ui
           else
-            bun run script/build.ts --single --skip-install
+            bun run script/build.ts --single --skip-install --skip-web-ui
           fi
 
       - name: Build AWMate desktop
@@ -254,7 +254,7 @@ jobs:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: linux-x64-baseline
           OPENCODE_VERSION: ${{ needs.version.outputs.version }}
-        run: bun run script/build.ts --single --baseline --skip-install
+        run: bun run script/build.ts --single --baseline --skip-install --skip-web-ui
 
       - name: Build AWMate desktop
         working-directory: packages/desktop
@@ -346,7 +346,7 @@ jobs:
           OPENCODE_CHANNEL: dev
           OPENCODE_TARGET: ${{ matrix.target }}
           OPENCODE_VERSION: ${{ needs.version.outputs.version }}
-        run: bun run script/build.ts --single --skip-install
+        run: bun run script/build.ts --single --skip-install --skip-web-ui
 
       - name: Collect the binary
         shell: bash
@@ -425,7 +425,7 @@ jobs:
             # reuse the cached app archive.
             skip=""
             if [ "$first" = "false" ]; then skip="--skip-web-ui"; fi
-            OPENCODE_TARGET="$target" bun run script/build.ts --single --skip-install --outdir="dist-$target" $skip
+            OPENCODE_TARGET="$target" bun run script/build.ts --single --skip-install --skip-web-ui --outdir="dist-$target" $skip
             first=false
           done
 

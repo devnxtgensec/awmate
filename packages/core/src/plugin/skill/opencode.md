@@ -1,75 +1,39 @@
 # AWMate
 
-Use this guide as the starting point for work involving AWMate itself. It
-covers the core concepts needed to configure and customize AWMate, extend it
-with plugins, and build integrations with the AWMate SDK, clients, and API.
-
-Full documentation is available at <https://awmate.nxtgensec.org/docs/>. This overview is
-only an index of core concepts. Before answering a question about a topic below,
-fetch the URL named in that section and use the full page as the source of
-truth. Follow links from that page when the question needs more detail. Fetch
-<https://awmate.nxtgensec.org/docs/> first when you need to discover the relevant
-documentation page.
-
-A machine-readable documentation index is available at
-<https://awmate.nxtgensec.org/docs/llms.txt>.
+This is an index of core AWMate concepts. Before answering a question or
+editing config, fetch the linked page at <https://awmate.nxtgensec.org/docs/> and use it
+as the source of truth. Follow links from that page for detail, or fetch
+<https://awmate.nxtgensec.org/docs/llms.txt> to find the right page.
 
 ## Version policy
 
-Always answer for AWMate V2 unless the user explicitly asks about V1,
-legacy AWMate, or migrating from V1.
-
-Use only <https://awmate.nxtgensec.org/docs/> documentation as the source of truth for V2.
-Do not use <https://awmate.nxtgensec.org/docs/>, which documents V1, and do not use
-general web search to resolve a V2 documentation question when the V2 docs or
-linked pages cover it. The schema served from
-<https://awmate.nxtgensec.org/config.json> accepts both V2 fields and deprecated V1
-fields. Never recommend a field it marks deprecated. If V2 documentation is
-missing or contradictory, state the uncertainty or ask for clarification instead of falling back to V1.
-
-V1 documentation and syntax may be consulted only when the user explicitly
-asks about V1 or when needed as migration input. Outputs and recommendations
-must still use V2 unless the user specifically requests a V1 result.
+Answer for AWMate V2. Use <https://awmate.nxtgensec.org/docs/> for V2, and do not use
+web search when the V2 docs cover the question. Consult
+<https://awmate.nxtgensec.org/v1/docs/> (V1) only when the user asks about V1 or as
+migration input, and still produce V2 output unless they ask for V1.
+<https://awmate.nxtgensec.org/config.json> still accepts deprecated V1 fields; never
+recommend fields it marks deprecated. If V2 docs are missing or contradictory,
+say so instead of falling back to V1.
 
 ## [CLI](https://awmate.nxtgensec.org/docs/cli)
 
-For questions about the terminal interface, command-line invocation, `run`,
-`mini`, terminal providers, or other CLI behavior, fetch the
-[CLI guide](https://awmate.nxtgensec.org/docs/cli) and the relevant page linked from
-that section.
+Terminal and TUI preferences (`run`, `mini`, themes, input, sessions, tabs,
+diffs, alerts, keybindings, terminal plugins, debugging) live in global
+`~/.config/awmate/cli.json` (or `$XDG_CONFIG_HOME/awmate/cli.json`).
+There is no project-local CLI config. `AWMate_CLI_CONFIG_CONTENT` merges
+inline JSON over it. Most settings are also under `Ctrl+P` → **Open settings**.
 
-CLI and TUI preferences are separate from AWMate's server and project
-configuration. They live in the global `~/.config/awmate/cli.json`, or
-`$XDG_CONFIG_HOME/awmate/cli.json` when `XDG_CONFIG_HOME` is set. There is no
-project-local CLI configuration. Set `OPENCODE_CLI_CONFIG_CONTENT` to merge
-inline JSON over the global settings. Most preferences can also be changed from
-the TUI by pressing `Ctrl+P` and selecting **Open settings**.
-
-### [Settings](https://awmate.nxtgensec.org/docs/cli)
-
-Fetch the full [CLI settings reference](https://awmate.nxtgensec.org/docs/cli)
-before editing `cli.json`. It documents every terminal-only setting, accepted
-values, and examples, including themes, input, sessions, tabs, diffs, alerts,
-Mini, keybindings, terminal plugins, and debugging. Do not put these settings
-in `awmate.json(c)`.
-
-### [Keybinds](https://awmate.nxtgensec.org/docs/keybinds)
-
-Configure keybindings under `keybinds` in `cli.json`. The leader key is the
-`keybinds.leader` entry; leader timing is configured separately under
-`leader.timeout`. Bindings can use a string, an array of strings, or an object
-when event behavior such as `preventDefault` is required. Disable a binding
-with `"none"` or `false`.
-
-Never guess a command ID, default binding, or accepted key syntax. Fetch the
-full [keybind reference](https://awmate.nxtgensec.org/docs/keybinds), which lists
-the current IDs and defaults, before answering or editing a binding.
+- [CLI settings](https://awmate.nxtgensec.org/docs/cli/config): terminal-only settings;
+  do not put these in `awmate.json(c)`.
+- [Keybinds](https://awmate.nxtgensec.org/docs/cli/keybinds): configured under
+  `keybinds` in `cli.json` (`keybinds.leader` for the leader key,
+  `leader.timeout` for timing; values can be a string, string array, or object
+  with `preventDefault`; disable with `"none"` or `false`). Never guess
+  command IDs, defaults, or key syntax.
 
 ## [AWMate configuration](https://awmate.nxtgensec.org/docs/config)
 
-AWMate's server and project configuration uses JSON or JSONC. Include the
-published schema so the user's editor can validate fields and provide
-autocomplete:
+Server and project configuration uses JSON or JSONC with the published schema:
 
 ```jsonc
 {
@@ -77,197 +41,115 @@ autocomplete:
 }
 ```
 
-Global configuration lives at `~/.config/awmate/awmate.json(c)` and applies
-to every project for that user. Project configuration can live in any directory
-as `awmate.json(c)` or `.opencode/awmate.json(c)`, including nested packages
-in a monorepo.
+Global config lives at `~/.config/awmate/awmate.json(c)`. Project config
+lives in any directory as `awmate.json(c)` or `.awmate/awmate.json(c)`.
+Discovery walks from the filesystem root down to the current Location directory,
+merging direct `awmate.json(c)` files first, then `.awmate/awmate.json(c)`
+files — so any `.AWMate` config overrides any direct config, and both
+override global config.
 
-During ordinary project discovery, AWMate searches the current Location
-directory and every ancestor through the filesystem root, including directories
-above the detected project or repository root. It merges direct
-`awmate.json(c)` files from the farthest ancestor to the current directory,
-then does the same for `.opencode/awmate.json(c)` files. This means every
-discovered `.opencode` config overrides every discovered direct config. Global
-filesystem configuration has lower precedence than these discovered documents.
+Common fields: `model`, `default_agent`, `permissions`, `agents`,
+`commands`, `plugins`, `providers`, `mcp`, `skills`, `instructions`,
+`references`, `formatter`, `lsp`.
 
-Common configuration fields include `model`, `default_agent`, `permissions`,
-`agents`, `commands`, `plugins`, `providers`, `mcp`, `skills`, `instructions`,
-`references`, `formatter`, and `lsp`.
+Config changes apply live without a restart; AWMate watches config files and
+reloads agents, commands, skills, MCP servers, and plugins on save (and the TUI
+watches `cli.json`). Use `/reload` to force a full reload. Don't tell the
+user to restart AWMate after editing config.
 
-This configuration is distinct from `cli.json`. Use the
-[CLI settings reference](https://awmate.nxtgensec.org/docs/cli) for terminal
-preferences, especially themes and keybindings.
-
-Config changes apply without a restart. AWMate watches config files and
-reloads agents, commands, skills, MCP servers, and plugins after a save. The TUI
-does the same for `cli.json`. To force a full reload, use `/reload`. Don't tell
-the user to restart AWMate after editing config.
-
-Do not guess field names or shapes. Fetch the V2 configuration guide and its
-linked topic guide as the source of truth, and preserve unrelated settings when
-editing an existing file. Keep the published `$schema` URL in configuration
-examples, but do not fetch it to determine the V2 configuration shape.
-
-See the [full configuration guide](https://awmate.nxtgensec.org/docs/config) for
-every field, examples, config locations, and links to dedicated feature guides.
+Preserve unrelated settings when editing, never guess field shapes, and keep
+`$schema` in examples without fetching it as a V2 reference.
 
 ## [MCP servers](https://awmate.nxtgensec.org/docs/mcp-servers)
 
-Configure MCP servers under `mcp.servers`. Prefer the CLI because it preserves
-unrelated configuration. Use `--global` when the user asks to set up a service
-for themselves without limiting it to the current project; omit it when they
-explicitly want project-local configuration.
+Configured under `mcp.servers`. Prefer the CLI so unrelated config is
+preserved; pass `--global` unless the user wants project-local config:
 
 ```sh
-awmate mcp add <name> --global --url <remote-url>
-awmate mcp list
+AWMate mcp add <name> --global --url <remote-url>
+AWMate mcp list
 ```
 
-Remote servers use OAuth by default. If `mcp list` reports that a server needs
-authentication, tell the user to run `/mcps`, select the server, and sign in.
-Do not run `awmate mcp auth` through the shell tool: it starts an interactive
-flow whose authorization link can be hidden in background process output.
-Use the user-facing MCP interface instead.
+Remote servers use OAuth by default. If `mcp list` shows a server needs auth,
+tell the user to run `/mcps`, select it, and sign in. Do not run
+`awmate mcp auth` through the shell tool (its interactive auth link can be
+hidden). Report the server as awaiting sign-in until status confirms connected.
 
-Report the server as configured but awaiting sign-in until its connection
-status confirms it is connected.
+Do not ask for or store an API key when OAuth is supported. For header-based
+auth, use `{env:MCP_API_KEY}` instead of inline secrets.
 
-OAuth credentials are stored outside the AWMate configuration. Do not ask for or
-store an API key when the server supports OAuth. Use header-based credentials
-only when OAuth is unavailable or the user explicitly requires them, and use an
-environment substitution such as `{env:MCP_API_KEY}` instead of writing a
-secret into configuration.
+## [V1 to V2 migration](https://awmate.nxtgensec.org/docs/migrate-v1)
 
-## [V1 to V2 migration](https://awmate.nxtgensec.org/docs)
+V1 config files and `.AWMate/` definitions remain compatible; only the
+server API and plugin API have breaking changes. Converting to native V2 config
+is optional. When asked to migrate, inspect the full config, preserve behavior
+and unrelated settings, and for plugins also follow the
+[plugins guide](https://awmate.nxtgensec.org/docs/build/plugins). If non-API V1
+functionality fails in V2, use the `report` skill to file a compatibility bug.
 
-For any request to migrate AWMate configuration, agents, commands, skills,
-plugins, integrations, or other behavior from V1 to V2, read the full
-[migration guide](https://awmate.nxtgensec.org/docs) before acting. In
-the repository, its source is `services/site/src/docs/content/migrate-v1.mdx`.
+## [Plugins](https://awmate.nxtgensec.org/docs/build/plugins)
 
-V1 config files and `.opencode/` definitions are intended to remain compatible.
-The only intentional breaking changes are the server API and plugin API. Native
-V2 config uses more ergonomic shapes, but conversion is optional. When the user
-requests conversion, inspect the complete configuration, preserve behavior and
-unrelated settings, and apply only the relevant migrations from the guide. For
-plugin migrations, fetch and follow both the migration guide and the full
-[plugins guide](https://awmate.nxtgensec.org/docs/plugins). If non-API V1
-functionality fails in V2, use the `report` skill to file it as a compatibility
-bug.
-
-## [Plugins](https://awmate.nxtgensec.org/docs/plugins)
-
-For questions about creating, configuring, loading, publishing, or migrating
-plugins, fetch the full [plugins guide](https://awmate.nxtgensec.org/docs/plugins)
-before answering. Refer to this guide when the user wants to build a plugin. It
-covers hooks, transforms, tools, plugin context capabilities, and package
-entrypoints. Plugins can also extend the TUI; for those, fetch the
-[CLI plugin guide](https://awmate.nxtgensec.org/docs/plugins).
-For custom methods and events shared with other plugins or clients, fetch the
-[RPC guide](https://awmate.nxtgensec.org/docs/plugins).
+Covers hooks, transforms, tools, plugin context, and package entrypoints. Also
+see [CLI plugins](https://awmate.nxtgensec.org/docs/build/plugins/cli) for TUI
+extensions and [RPC](https://awmate.nxtgensec.org/docs/build/plugins/rpc) for custom
+methods and events shared across plugins or clients.
 
 ## [Service](https://awmate.nxtgensec.org/docs/troubleshooting#check-the-background-service)
 
-AWMate uses a client-server architecture. Interfaces such as the TUI connect
-to a background AWMate service, which owns sessions, configuration, plugins,
-permissions, and tool execution.
-
-AWMate normally discovers or starts the shared background service
-automatically. Restart it only if it is stuck or unhealthy, not to apply
-configuration changes:
+Clients such as the TUI connect to a shared background service that owns
+sessions, config, plugins, permissions, and tool execution. It starts
+automatically; only restart it if stuck or unhealthy, not for config changes:
 
 ```sh
-awmate service restart
+AWMate service restart
+AWMate service status
 ```
 
-Check its status after restarting:
+## [API](https://awmate.nxtgensec.org/docs/build/api)
+
+The server exposes an HTTP API described at `/openapi.json` (and published at
+<https://awmate.nxtgensec.org/docs/openapi.json>).
+
+Use your built-in tools first (including `tools.AWMate.*` and other Code Mode
+namespaces in `search(...)`). Only fall back to `AWMate api` for things they
+do not cover; it handles service discovery and auth and accepts either
+`<method> <path>` or an OpenAPI operation ID:
 
 ```sh
-awmate service status
+AWMate api get /api/info
+AWMate api post /api/example --data '{"key":"value"}'
+AWMate api get /api/example --header 'X-Example:value'
 ```
 
-## [API](https://awmate.nxtgensec.org/docs/server)
+Request bodies default to `Content-Type: application/json`. When connected to
+an explicit server, reuse its configured server and auth context.
 
-AWMate exposes an HTTP API from its server. The API is described by an
-OpenAPI document available from the running server at `/openapi.json`.
+## [Client](https://awmate.nxtgensec.org/docs/build/client)
 
-In Code Mode, use the built-in `opencode` tool namespace first, called inside
-`execute` as `tools.opencode.*`. These tools skip the shell round-trip and
-handle discovery and authentication; find its tools with Code Mode's `search`,
-for example `search({ namespace: "opencode" })`. For anything they do not cover,
-use the `awmate api` command. It uses the same discovery and authentication
-flow as the TUI and may start the background service when no compatible healthy
-service is available. It accepts either an HTTP method and path or an OpenAPI
-operation ID.
+`@AWMate/client` is the generated TypeScript HTTP client. The default
+entrypoint exposes Promise-based resource clients and async iterables for
+streams; `@AWMate/client/effect` exposes typed Effects, Streams, decoded
+schemas, and a `Service` API for managing the local background service from
+Node.
 
-Call an endpoint with an HTTP method and path:
+## [SDK](https://awmate.nxtgensec.org/docs/build/sdk)
 
-```sh
-awmate api get /api/info
-```
-
-Pass a request body with `--data` or `-d`, and additional headers with
-`--header` or `-H`:
-
-```sh
-awmate api post /api/example --data '{"key":"value"}'
-awmate api get /api/example --header 'X-Example:value'
-```
-
-Request bodies default to `Content-Type: application/json`. When AWMate is
-connected to an explicit server instead of its managed background service, use
-the same configured server and authentication context rather than constructing
-an unauthenticated request separately.
-
-See the [full API reference](https://awmate.nxtgensec.org/docs/server) for available
-endpoints, parameters, request bodies, and response schemas. The
-raw [OpenAPI specification](https://awmate.nxtgensec.org/docs/server) is also
-available for code generation and other tooling.
-
-## [Client](https://awmate.nxtgensec.org/docs/sdk)
-
-For questions about connecting an application to AWMate over the network,
-fetch the full [client guide](https://awmate.nxtgensec.org/docs/sdk) before
-answering.
-
-`@opencode/client` is the generated TypeScript client for the AWMate HTTP
-API. Its methods and types come from the same contract as the API reference.
-The default entrypoint exposes Promise-based resource clients and async
-iterables for streaming endpoints. The `@opencode/client/effect` entrypoint
-exposes typed Effects, Streams, and decoded AWMate schema values. Its
-`Service` API can discover, start, stop, and authenticate with the local
-background service from a Node application.
-
-## [SDK](https://awmate.nxtgensec.org/docs/sdk)
-
-For questions about embedding AWMate directly in an application, fetch the
-full [SDK guide](https://awmate.nxtgensec.org/docs/sdk) before answering. The SDK
-hosts AWMate in the application without opening an HTTP listener.
-
-Use the [Effect SDK guide](https://awmate.nxtgensec.org/docs/sdk) for
-Effect applications. For Cloudflare Durable Objects, use the
-[Cloudflare SDK guide](https://awmate.nxtgensec.org/docs/sdk).
+Embeds AWMate in-process without an HTTP listener. See the
+[Effect SDK](https://awmate.nxtgensec.org/docs/build/sdk/effect) and
+[Cloudflare Durable Objects SDK](https://awmate.nxtgensec.org/docs/build/sdk/cloudflare)
+guides.
 
 ## [Troubleshooting](https://awmate.nxtgensec.org/docs/troubleshooting)
 
-AWMate runs a client and a background server. Start by determining whether a
-problem belongs to the client, the shared server, or one project.
+First determine whether the problem is in the client, shared server, or one
+project:
 
-- Check the service with `awmate service status` and verify the API with
-  `awmate api get /api/info`.
-- Compare with `awmate --standalone`, which runs the TUI with a private
-  server, to isolate shared-service issues.
-- Inspect `~/.local/share/awmate/log/awmate.log`. Filter `role=cli` for
-  client startup and `role=server` for sessions, providers, plugins,
-  permissions, and tools.
-- Run one reproduction with `OPENCODE_LOG_LEVEL=DEBUG` when normal logs are not
-  sufficient.
+- Check `AWMate service status` and `AWMate api get /api/info`.
+- Run `AWMate --standalone` (private server) to isolate shared-service issues.
+- Inspect `~/.local/share/AWMate/log/AWMate.log` (`role=cli` for client
+  startup, `role=server` for sessions, providers, plugins, permissions, tools).
+- Reproduce once with `AWMate_LOG_LEVEL=DEBUG` when normal logs aren't enough.
 - Do not delete or edit the database, service registration, or service config
-  while diagnosing a problem. Back up persistent data before inspecting it
-  with external tools.
-- Redact API keys, authorization headers, prompts, file contents, and other
-  sensitive data before sharing diagnostics.
-
-See the [full troubleshooting guide](https://awmate.nxtgensec.org/docs/troubleshooting)
-for service lifecycle commands, API inspection, log locations, explicit server
-connections, issue-reporting details, and local development paths.
+  while diagnosing; back up persistent data before inspecting externally.
+- Redact API keys, auth headers, prompts, file contents, and other sensitive
+  data before sharing diagnostics.

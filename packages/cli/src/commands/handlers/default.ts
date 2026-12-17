@@ -1,10 +1,10 @@
 import { LayerNode } from "@opencode/util/effect/layer-node"
 import { Global } from "@opencode/util/global"
-import { run } from "@opencode/tui"
 import { Commands } from "../commands"
 import { Runtime } from "../../framework/runtime"
 import { Config } from "../../config"
 import { Context, Effect, FileSystem, Option, Queue, Schedule, Semaphore } from "effect"
+import { CliError } from "effect/cli"
 import { ServerConnection } from "../../services/server-connection"
 import { ServiceConfig } from "../../services/service-config"
 import { Updater } from "../../services/updater"
@@ -22,7 +22,20 @@ export default Runtime.handler(Commands, (input) =>
   Effect.gen(function* () {
     const requestedDirectory = Option.getOrUndefined(input.directory)
     const requestedServer = Option.getOrUndefined(input.server)
-    if (requestedDirectory !== undefined) process.chdir(requestedDirectory)
+    if (requestedDirectory !== undefined) {
+      const isDirectory = yield* FileSystem.FileSystem.pipe(
+        Effect.flatMap((fileSystem) => fileSystem.stat(requestedDirectory)),
+        Effect.map((info) => info.type === "Directory"),
+        Effect.orElseSucceed(() => false),
+      )
+      // A mistyped command reads as a directory more often than not, so answer with help, not ENOENT.
+      if (!isDirectory)
+        return yield* new CliError.ShowHelp({
+          commandPath: [Commands.name],
+          errors: [new CliError.ValidationError({ message: `No directory or command named "${requestedDirectory}"` })],
+        })
+      process.chdir(requestedDirectory)
+    }
     // AWMate account: first launch asks for the sign-in, then every session injects the gateway
     // provider through OPENCODE_CONFIG_CONTENT, which the background server inherits. Only runs on
     // an interactive terminal; the desktop sidecar arrives with its own config and skips this.
@@ -112,15 +125,19 @@ export default Runtime.handler(Commands, (input) =>
     const runFork = Effect.runForkWith(context)
     const runPromise = Effect.runPromiseWith(context)
     const service = server.service
+    const channel = process.env.OPENCODE_TUI_CHANNEL ?? OPENCODE_CHANNEL
+    const { run } = yield* Effect.promise(() => import("@opencode/tui"))
     yield* run({
       app: {
         name: process.env.OPENCODE_CLIENT ?? OPENCODE_ARTIFACT,
         version: OPENCODE_VERSION,
-        channel: process.env.OPENCODE_TUI_CHANNEL ?? OPENCODE_CHANNEL,
+        channel,
         highlights: OPENCODE_HIGHLIGHTS,
       },
       server: {
         endpoint: server.endpoint,
+        storageKey:
+          requestedServer === undefined ? undefined : yield* ServiceConfig.storageKey(requestedServer, channel),
         // Managed and standalone servers run here; an explicit --server may be on another machine.
         local: requestedServer === undefined,
         service: service

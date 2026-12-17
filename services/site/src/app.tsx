@@ -25,7 +25,7 @@ const shareImagePages = [
   "/terminal",
   "/mobile",
   "/sdk",
-  "/ide",
+  "/ai",
   "/mini",
   "/product/browse",
   "/product",

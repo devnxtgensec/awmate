@@ -1,13 +1,14 @@
 export * as ConfigDiscovery from "./discovery.js"
 
-import os from "os"
 import path from "path"
 import { Effect } from "effect"
 import { FSUtil } from "@opencode/util/fs-util"
 import { Global } from "@opencode/util/global"
 import { Location } from "../location.js"
+import { Project } from "../project.js"
 import { AbsolutePath } from "../schema.js"
 import type { Options } from "../config.js"
+import { ConfigHost } from "#config-host"
 
 export const names = ["awmate.json", "awmate.jsonc"]
 /** Upstream config file names, read after the AWMate names so existing projects keep working. */
@@ -19,6 +20,8 @@ export interface Sources {
   readonly system?: { readonly path: AbsolutePath; readonly present: boolean }
   /** macOS MDM managed preferences plist (`ai.opencode.managed`), when one is deployed. */
   readonly preferences?: AbsolutePath
+  /** Read the Windows Group Policy registry key (`HKLM\SOFTWARE\Policies\opencode`). */
+  readonly registry?: boolean
   readonly global?: AbsolutePath
   readonly explicit?: AbsolutePath
   readonly direct: readonly AbsolutePath[]
@@ -27,29 +30,43 @@ export interface Sources {
   readonly agents: readonly AbsolutePath[]
 }
 
-/** Platform system configuration directory (`/Library/Application Support/awmate`, `/etc/awmate`, `%ProgramData%\awmate`). */
-export function systemDirectory(platform: NodeJS.Platform = process.platform, env: NodeJS.ProcessEnv = process.env) {
+/** Platform system configuration directory (`/Library/Application Support/awmate`, `/etc/awmate`, `<root>:\ProgramData\awmate`). */
+export function systemDirectory(
+  platform: NodeJS.Platform = process.platform,
+  windowsDirectory = ConfigHost.windowsDirectory,
+) {
   if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/awmate")
-  if (platform === "win32") return AbsolutePath.make(path.join(env.ProgramData || "C:\\ProgramData", "awmate"))
+  // ProgramData on the drive Windows runs from, never `%ProgramData%`: whoever launches AWMate sets its environment,
+  // and managed policy must not follow it.
+  if (platform === "win32")
+    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "awmate"))
   return AbsolutePath.make("/etc/awmate")
 }
 
 /** The upstream system directory, read when the AWMate directory is absent. */
 export function legacySystemDirectory(
   platform: NodeJS.Platform = process.platform,
-  env: NodeJS.ProcessEnv = process.env,
+  windowsDirectory = ConfigHost.windowsDirectory,
 ) {
   if (platform === "darwin") return AbsolutePath.make("/Library/Application Support/opencode")
-  if (platform === "win32") return AbsolutePath.make(path.join(env.ProgramData || "C:\\ProgramData", "opencode"))
+  if (platform === "win32")
+    return AbsolutePath.make(path.win32.join(path.win32.parse(windowsDirectory()).root, "ProgramData", "opencode"))
   return AbsolutePath.make("/etc/opencode")
 }
 
 /** macOS MDM managed preferences plists, most specific first; the first one present wins. */
 export function preferencePaths(user: string) {
+  // Anything but one path segment could point the per-user plist outside Managed Preferences.
+  const safe = !!user && user !== "." && user !== ".." && !/[/\0]/.test(user)
+  if (!safe)
+    return [
+      AbsolutePath.make("/Library/Managed Preferences/ai.awmate.managed.plist"),
+      AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist"),
+    ]
   return [
-    AbsolutePath.make(path.join("/Library/Managed Preferences", user, "ai.awmate.managed.plist")),
+    AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.awmate.managed.plist")),
     AbsolutePath.make("/Library/Managed Preferences/ai.awmate.managed.plist"),
-    AbsolutePath.make(path.join("/Library/Managed Preferences", user, "ai.opencode.managed.plist")),
+    AbsolutePath.make(path.posix.join("/Library/Managed Preferences", user, "ai.opencode.managed.plist")),
     AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist"),
   ]
 }
@@ -70,6 +87,19 @@ export function stripPreferenceMetadata(json: string) {
   if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return json
   return JSON.stringify(Object.fromEntries(Object.entries(parsed).filter(([key]) => !preferenceMetadata.has(key))))
 }
+
+/** Windows Group Policy key whose `Config` string value holds managed config; only administrators can write HKLM. */
+export const registryKey = "HKLM\\SOFTWARE\\Policies\\opencode"
+
+/** The project's personal config dir under the global config dir, layered above the repo's own `.opencode` dirs. */
+export const overlay = Effect.fn("ConfigDiscovery.overlay")(function* (options?: Options) {
+  const fs = yield* FSUtil.Service
+  const global = yield* Global.Service
+  const location = yield* Location.Service
+  if (options?.global === false || options?.project === false || location.project.id === Project.ID.global) return
+  const directory = AbsolutePath.make(path.join(global.config, "project", location.project.id))
+  return { path: directory, present: yield* fs.isDir(directory) }
+})
 
 export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options?: Options) {
   const fs = yield* FSUtil.Service
@@ -94,10 +124,14 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
     { concurrency: "unbounded" },
   )
   const current = yield* fs.resolve(location.directory)
+  // The global config dir is also the server's base configuration location, so it reads its own nested
+  // project entries but never its ancestors'.
   const directories =
-    globalRoots.slice(0, configDirectories.length).includes(current) || options?.project === false
+    options?.project === false
       ? []
-      : yield* fs.up({ targets: ["."], start: location.directory }).pipe(Effect.orDie)
+      : globalRoots.slice(0, configDirectories.length).includes(current)
+        ? [location.directory]
+        : yield* fs.up({ targets: ["."], start: location.directory }).pipe(Effect.orDie)
   // Modified for AWMate: read `.awmate` first and keep `.opencode` as a fallback for existing projects.
   const candidates = [".claude", ".agents", ".awmate", ".opencode", ...legacyNames.toReversed(), ...names.toReversed()]
   const discovered = yield* Effect.forEach(
@@ -146,18 +180,17 @@ export const discover = Effect.fn("ConfigDiscovery.discover")(function* (options
   )
   const visible = visibleEntries.map((entry) => entry.item)
 
-  // A custom system directory replaces platform discovery, so it also skips host MDM preferences.
+  // A custom system directory replaces platform discovery, so it also skips host MDM preferences and Group Policy.
+  const platformManaged = globalEnabled && (options?.system ?? true) === true
   const preferences =
-    globalEnabled && (options?.system ?? true) === true && process.platform === "darwin"
-      ? (yield* Effect.filter(
-          preferencePaths(yield* Effect.try(() => os.userInfo().username).pipe(Effect.orElseSucceed(() => "user"))),
-          fs.isFile,
-        )).at(0)
+    platformManaged && process.platform === "darwin"
+      ? (yield* Effect.filter(preferencePaths(ConfigHost.userName()), fs.isFile)).at(0)
       : undefined
 
   return {
     system: globalEnabled && system ? { path: system, present: yield* fs.isDir(system) } : undefined,
     preferences,
+    registry: platformManaged && process.platform === "win32",
     global: globalEnabled ? globalDirectory : undefined,
     explicit: options?.file ? AbsolutePath.make(path.resolve(options.file)) : undefined,
     direct: visible

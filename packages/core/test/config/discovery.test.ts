@@ -125,8 +125,8 @@ describe("ConfigDiscovery.discover", () => {
 
   it.live("names the AWMate system directory and keeps the upstream one as a fallback", () =>
     Effect.sync(() => {
-      expect(String(ConfigDiscovery.systemDirectory("linux", {}))).toBe("/etc/awmate")
-      expect(String(ConfigDiscovery.legacySystemDirectory("linux", {}))).toBe("/etc/opencode")
+      expect(String(ConfigDiscovery.systemDirectory("linux"))).toBe("/etc/awmate")
+      expect(String(ConfigDiscovery.legacySystemDirectory("linux"))).toBe("/etc/opencode")
     }),
   )
 

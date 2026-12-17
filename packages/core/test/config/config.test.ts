@@ -416,28 +416,32 @@ describe("Config", () => {
   )
 
   test("resolves the system configuration directory per platform", () => {
-    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/opencode"))
-    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/opencode"))
+    expect(ConfigDiscovery.systemDirectory("darwin")).toBe(AbsolutePath.make("/Library/Application Support/awmate"))
+    expect(ConfigDiscovery.systemDirectory("linux")).toBe(AbsolutePath.make("/etc/awmate"))
+    expect(ConfigDiscovery.legacySystemDirectory("linux")).toBe(AbsolutePath.make("/etc/opencode"))
   })
 
   it.effect("resolves the Windows system directory from the Windows directory, never the environment", () =>
     withEnv({ ProgramData: "D:\\Redirected", ALLUSERSPROFILE: "D:\\Redirected", SystemDrive: "D:" }, () =>
       Effect.sync(() =>
         expect(ConfigDiscovery.systemDirectory("win32", () => "E:\\WINDOWS")).toBe(
-          AbsolutePath.make("E:\\ProgramData\\opencode"),
+          AbsolutePath.make("E:\\ProgramData\\awmate"),
         ),
       ),
     ),
   )
 
   test("checks per-user managed preferences only for a name that is one path segment", () => {
+    const awmate = AbsolutePath.make("/Library/Managed Preferences/ai.awmate.managed.plist")
     const machine = AbsolutePath.make("/Library/Managed Preferences/ai.opencode.managed.plist")
     expect(ConfigDiscovery.preferencePaths("alex")).toEqual([
+      AbsolutePath.make("/Library/Managed Preferences/alex/ai.awmate.managed.plist"),
+      awmate,
       AbsolutePath.make("/Library/Managed Preferences/alex/ai.opencode.managed.plist"),
       machine,
     ])
     for (const user of ["", ".", "..", "../../tmp/evil", "a/b", "a\0b"]) {
-      expect(ConfigDiscovery.preferencePaths(user)).toEqual([machine])
+      expect(ConfigDiscovery.preferencePaths(user)).toEqual([awmate, machine])
     }
   })
 

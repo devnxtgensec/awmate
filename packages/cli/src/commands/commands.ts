@@ -256,12 +256,9 @@ const Root = Spec.make(cliName, {
         }),
       ],
     }),
-    Spec.make("login", {
-      description: "Connect an integration (alias for auth login)",
-      hidden: true,
-      globalFlags: ServerFlags,
-      params: LoginParams,
-    }),
+    // Modified for AWMate: upstream adds a hidden top-level `login` alias for `auth login` here. AWMate's top-level
+    // `login` is its own account sign-in command (Spec.make above, handler ./commands/handlers/login), so the alias
+    // would shadow it and is not registered.
     Spec.make("mcp", {
       description: "Manage MCP (Model Context Protocol) servers",
       commands: [

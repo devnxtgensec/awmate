@@ -4,6 +4,11 @@ severity: error
 message: Choose a Dialog size preset instead of sizing its container or content here.
 ignores:
   - packages/ui/src/overlays/dialog/dialog.css
+  # AWMate keeps its own palette-style dialogs with custom geometry the size presets can't express
+  # (24px viewport padding, fixed-height command palette, top-anchored location picker).
+  - packages/app/src/providers/models/select-dialog.css
+  - packages/app/src/shell/commands/dialog.css
+  - packages/app/src/new-session/location/dialog.css
 rule:
   kind: declaration
   has:

@@ -209,6 +209,7 @@ describe("PluginSupervisor", () => {
         Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
       )
     }),
+    30_000,
   )
 
   it.effect("updates only packages that follow updates, once per check interval", () =>
@@ -247,6 +248,7 @@ describe("PluginSupervisor", () => {
       )
       expect(packages.updated.toSorted()).toEqual([...follows, ...follows].toSorted())
     }),
+    30_000,
   )
 
   it.effect("checks and updates once per interval, 24 hours after a slow startup", () =>

@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { mkdtemp, realpath, rm, writeFile } from "node:fs/promises"
+import { mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import path from "path"
 import { Clock, Deferred, Effect, Fiber, Logger, Stream } from "effect"
@@ -110,7 +110,9 @@ it.live("loads a local plugin with its configured options", () =>
   }),
 )
 
-it.live("serves a local plugin's Psychoscript GUI manifest, and reloads it alone when only plugin.toml changes", () =>
+// Modified for AWMate: the Electron desktop evaluates a prebuilt CommonJS `./gui-experimental` bundle; upstream
+// serves a Psychoscript plugin.toml manifest instead.
+it.live("serves a local plugin's GUI bundle, and reloads it alone when only the bundle changes", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     const bus = yield* Bus.Service
@@ -120,15 +122,14 @@ it.live("serves a local plugin's Psychoscript GUI manifest, and reloads it alone
       (directory) => Effect.promise(() => rm(directory, { recursive: true, force: true })),
     )
     const starts = path.join(directory, "starts")
-    const manifest = 'id = "fixture-gui"\nname = "Fixture GUI"\nversion = "0.1.0"\ncontract = "1.19"\n'
+    const bundle = "module.exports = { default: function setup() {}, main: function main() {} }"
     yield* Effect.promise(async () => {
       await writeFile(
         path.join(directory, "index.ts"),
         `import { appendFileSync } from "node:fs"\nexport default { id: "fixture.gui", setup() { appendFileSync(${JSON.stringify(starts)}, "x") } }`,
       )
-      await writeFile(path.join(directory, "plugin.toml"), manifest)
+      await writeFile(path.join(directory, "gui-experimental.js"), bundle)
     })
-    const realDir = yield* Effect.promise(() => realpath(directory))
     const updates: string[] = []
     yield* Effect.acquireRelease(
       bus.listen((event) =>
@@ -148,18 +149,16 @@ it.live("serves a local plugin's Psychoscript GUI manifest, and reloads it alone
 
     expect((yield* plugins.list()).find((plugin) => plugin.id === id)?.features).toEqual({ server: true, gui: true })
     const served = yield* plugins.gui(id)
-    expect(served).toMatchObject({
-      directory: realDir,
-      manifest: path.join(realDir, "plugin.toml"),
-      // The GUI gets the options its server entry gets.
-      options: { token: "secret" },
-    })
+    expect(served?.code).toBe(bundle)
+    // The GUI gets the options its server entry gets.
+    expect(served?.options).toEqual({ token: "secret" })
     // Windows receive the revision, so it is opaque: the plugin's options never reach them.
     expect(served?.revision).toMatch(/^[0-9a-f]{64}$/)
     expect(yield* plugins.gui(Plugin.ID.make("missing"))).toBeUndefined()
 
-    // Editing only plugin.toml reloads the GUI without restarting the server entry.
-    yield* Effect.promise(() => writeFile(path.join(directory, "plugin.toml"), `${manifest}# edited\n`))
+    // Editing only the bundle reloads the GUI, as editing a TUI entry reloads only the TUI: the server entry keeps
+    // running, and the app hears of the new bundle.
+    yield* Effect.promise(() => writeFile(path.join(directory, "gui-experimental.js"), `${bundle}\n// edited`))
     const edited = yield* load
     const published = updates.length
     yield* plugins.activate([edited])
@@ -171,7 +170,7 @@ it.live("serves a local plugin's Psychoscript GUI manifest, and reloads it alone
   }).pipe(Effect.scoped),
 )
 
-it.live("warns and drops GUI on a legacy .cjs bundle without failing server plugin load", () =>
+it.live("serves a legacy .cjs GUI bundle without failing server plugin load", () =>
   Effect.gen(function* () {
     const plugins = yield* Plugin.Service
     yield* plugins.awaitActivation
@@ -181,29 +180,19 @@ it.live("warns and drops GUI on a legacy .cjs bundle without failing server plug
     )
     yield* Effect.promise(async () => {
       await writeFile(path.join(directory, "index.ts"), 'export default { id: "fixture.legacy", setup() {} }')
-      await writeFile(path.join(directory, "gui-experimental.cjs"), "module.exports = {}")
+      await writeFile(path.join(directory, "gui-experimental.cjs"), "module.exports = { v: 1 }")
     })
-    const warnings: unknown[] = []
     const modules = yield* PluginModule.make().pipe(Effect.provide(Watcher.testLayer))
-    const loaded = yield* modules.load({ type: "add", target: directory, options: { token: "secret" } }).pipe(
-      Effect.provide(
-        Logger.layer([
-          Logger.make((entry) => {
-            if (entry.logLevel === "Warn") warnings.push(entry.message)
-          }),
-        ]),
-      ),
-    )
+    const loaded = yield* modules.load({ type: "add", target: directory, options: { token: "secret" } })
     if ("pending" in loaded || "blocked" in loaded) return yield* Effect.die("Local plugin was not loaded")
     yield* plugins.activate([loaded])
     const id = Plugin.ID.make("fixture.legacy")
 
     expect((yield* plugins.list()).find((plugin) => plugin.id === id)).toMatchObject({
       state: { status: "active" },
-      features: { server: true },
+      features: { server: true, gui: true },
     })
-    expect(yield* plugins.gui(id)).toBeUndefined()
-    expect(warnings.some((msg) => JSON.stringify(msg).includes("legacy Electron .cjs GUI bundle"))).toBe(true)
+    expect(yield* plugins.gui(id)).toMatchObject({ code: "module.exports = { v: 1 }", options: { token: "secret" } })
   }).pipe(Effect.scoped),
 )
 it.effect("unloading a plugin removes its commands and runs cleanup", () =>

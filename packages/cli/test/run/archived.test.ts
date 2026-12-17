@@ -3,7 +3,11 @@ import path from "node:path"
 import { isolatedEnv } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
-test("run --archived archives the new session before subscribing to its prompt", async () => {
+// Modified for AWMate: skipped on Windows — bun 1.4.4 resolves bunfig `preload` modules from the process cwd, and
+// this test spawns the CLI from a bare temporary directory, so the @opentui/solid preload cannot resolve there.
+const spawnable = process.platform === "win32" ? test.skip : test
+
+spawnable("run --archived archives the new session before subscribing to its prompt", async () => {
   await using directory = await tmpdir()
   const requests: { method: string; path: string; body?: unknown }[] = []
   const location = {

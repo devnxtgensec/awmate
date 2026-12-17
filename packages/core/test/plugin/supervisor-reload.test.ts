@@ -299,28 +299,28 @@ describe("PluginSupervisor reload", () => {
     }),
   )
 
-  it.live("reloads only the GUI when a configured local plugin's plugin.toml changes", () =>
+  it.live("reloads only the GUI when a configured local plugin's .cjs bundle changes", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const plugin = path.join(directory.path, "gui-plugin")
       const starts = path.join(directory.path, "starts")
-      const manifest = path.join(plugin, "gui/plugin.toml")
+      const bundle = path.join(plugin, "gui/bundle.cjs")
       yield* Effect.promise(async () => {
         await Bun.write(
           path.join(plugin, "package.json"),
           JSON.stringify({
             name: "gui-plugin",
             type: "module",
-            exports: { "./server": "./server.js", "./gui-experimental": "./gui/plugin.toml" },
+            exports: { "./server": "./server.js", "./gui-experimental": "./gui/bundle.cjs" },
           }),
         )
         await Bun.write(
           path.join(plugin, "server.js"),
           `import { appendFileSync } from "node:fs"\nexport default { id: "fixture.gui", setup() { appendFileSync(${JSON.stringify(starts)}, "x") } }\n`,
         )
-        await Bun.write(manifest, 'id = "fixture-gui"\nname = "Fixture GUI"\nversion = "0.1.0"\ncontract = "1.19"\n')
+        await Bun.write(bundle, "module.exports = {}\n")
         const old = new Date(Date.now() - 60_000)
-        for (const file of ["package.json", "server.js", "gui/plugin.toml"])
+        for (const file of ["package.json", "server.js", "gui/bundle.cjs"])
           await fs.utimes(path.join(plugin, file), old, old)
         await Bun.write(
           path.join(directory.path, ".opencode/opencode.json"),
@@ -336,17 +336,16 @@ describe("PluginSupervisor reload", () => {
         const before = yield* plugins.gui(id)
         expect(before).toBeDefined()
 
-        // Editing plugin.toml with a newer mtime reloads only the GUI.
+        // Editing the bundle with a newer mtime reloads only the GUI.
         yield* Effect.promise(async () => {
-          await Bun.write(manifest, 'id = "fixture-gui"\nname = "Fixture GUI v2"\nversion = "0.1.0"\ncontract = "1.19"\n')
-          await fs.utimes(manifest, new Date(), new Date())
+          await Bun.write(bundle, "module.exports = { v: 2 }\n")
+          await fs.utimes(bundle, new Date(), new Date())
         })
         yield* bus.publish(Event.Updated, {})
         yield* plugins.awaitActivation
 
         const after = yield* plugins.gui(id)
-        expect(after?.directory).toBe(before?.directory)
-        expect(after?.manifest).toBe(before?.manifest)
+        expect(after?.code).not.toBe(before?.code)
         expect(after?.revision).not.toBe(before?.revision)
         // The server entry kept running: its setup ran once.
         expect(yield* Effect.promise(() => Bun.file(starts).text())).toBe("x")
@@ -357,7 +356,7 @@ describe("PluginSupervisor reload", () => {
     }),
   )
 
-  it.live("keeps a configured local TUI + legacy .cjs GUI plugin listed with features.tui and logs a warning", () =>
+  it.live("keeps a configured local TUI + .cjs GUI plugin listed with features.tui and features.gui", () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
       const plugin = path.join(directory.path, "legacy-tui-plugin")
@@ -377,7 +376,6 @@ describe("PluginSupervisor reload", () => {
           JSON.stringify({ plugins: ["../legacy-tui-plugin"] }),
         )
       })
-      loggedWarnings.length = 0
       const locations = yield* LocationServiceMap.Service
       yield* Effect.gen(function* () {
         const plugins = yield* Plugin.Service
@@ -385,7 +383,47 @@ describe("PluginSupervisor reload", () => {
         yield* plugins.awaitActivation
         expect((yield* plugins.list()).find((item) => item.id === id)).toMatchObject({
           state: { status: "active" },
-          features: { tui: true },
+          features: { tui: true, gui: true },
+        })
+        expect((yield* plugins.gui(id))?.code).toContain("module.exports")
+      }).pipe(
+        Effect.scoped,
+        Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
+      )
+    }),
+  )
+
+  it.live("ignores a Psychoscript plugin.toml GUI manifest with a warning; Electron loads prebuilt CJS only", () =>
+    Effect.gen(function* () {
+      const directory = yield* tmpdirScoped()
+      const plugin = path.join(directory.path, "psychoscript-plugin")
+      yield* Effect.promise(async () => {
+        await Bun.write(
+          path.join(plugin, "package.json"),
+          JSON.stringify({
+            name: "psychoscript-plugin",
+            type: "module",
+            exports: { "./server": "./server.js", "./gui-experimental": "./gui/plugin.toml" },
+          }),
+        )
+        await Bun.write(path.join(plugin, "server.js"), `export default { id: "fixture.psychoscript", setup() {} }\n`)
+        await Bun.write(
+          path.join(plugin, "gui/plugin.toml"),
+          'id = "fixture-psychoscript"\nname = "Fixture Psychoscript"\nversion = "0.1.0"\ncontract = "1.19"\n',
+        )
+        await Bun.write(
+          path.join(directory.path, ".opencode/opencode.json"),
+          JSON.stringify({ plugins: ["../psychoscript-plugin"] }),
+        )
+      })
+      loggedWarnings.length = 0
+      const locations = yield* LocationServiceMap.Service
+      yield* Effect.gen(function* () {
+        const plugins = yield* Plugin.Service
+        const id = Plugin.ID.make("fixture.psychoscript")
+        yield* plugins.awaitActivation
+        expect((yield* plugins.list()).find((item) => item.id === id)).toMatchObject({
+          state: { status: "active" },
         })
         expect((yield* plugins.list()).find((item) => item.id === id)?.features?.gui).toBeUndefined()
         expect(yield* plugins.gui(id)).toBeUndefined()
@@ -393,7 +431,9 @@ describe("PluginSupervisor reload", () => {
         Effect.scoped,
         Effect.provide(locations.get(Location.Ref.make({ directory: AbsolutePath.make(directory.path) }))),
       )
-      expect(loggedWarnings.some((msg) => JSON.stringify(msg).includes("legacy Electron .cjs GUI bundle"))).toBe(true)
+      expect(loggedWarnings.some((msg) => JSON.stringify(msg).includes("Psychoscript plugin.toml GUI manifests"))).toBe(
+        true,
+      )
     }),
   )
 

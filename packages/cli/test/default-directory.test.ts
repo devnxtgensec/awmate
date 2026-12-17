@@ -8,7 +8,8 @@ describe.concurrent("default command directory", () => {
     const result = await cli(["missing-directory-not-a-command"])
 
     expect(result.exitCode).toBe(1)
-    expect(result.stdout).toContain("opencode <subcommand> [flags] [<directory>]")
+    // Modified for AWMate: the branded command name is `awmate` in source builds.
+    expect(result.stdout).toContain("awmate <subcommand> [flags] [<directory>]")
     expect(result.stdout + result.stderr).toContain('No directory or command named "missing-directory-not-a-command"')
     expect(result.stdout + result.stderr).not.toContain("ENOENT")
   })

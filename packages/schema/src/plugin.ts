@@ -30,14 +30,13 @@ export const Features = Schema.Struct({
 }).annotate({ identifier: "Plugin.Features" })
 export type Features = typeof Features.Type
 
-/** A plugin's Psychoscript `./gui-experimental` manifest descriptor. */
+/** A plugin's prebuilt CommonJS `./gui-experimental` bundle. Modified for AWMate: the Electron desktop evaluates
+ * `code` directly; upstream moved to psychoscript manifest descriptors, which the Electron GUI runtime cannot run. */
 export interface GuiBundle extends Schema.Schema.Type<typeof GuiBundle> {}
 export const GuiBundle = Schema.Struct({
-  /** Absolute path to the Psychoscript plugin directory containing `plugin.toml`. */
-  directory: Schema.String,
-  /** Absolute path to the Psychoscript `plugin.toml` manifest. */
-  manifest: Schema.String,
-  /** An opaque value that changes whenever the plugin, its options or its manifest change. */
+  /** The bundle's CommonJS code. */
+  code: Schema.String,
+  /** An opaque value that changes whenever the plugin, its options or its bundle change. */
   revision: Schema.String,
   /** The plugin's options from its `opencode.json` entry, as its server entry receives them. */
   options: Schema.Record(Schema.String, Schema.Json),

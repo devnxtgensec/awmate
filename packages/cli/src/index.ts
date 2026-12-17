@@ -66,7 +66,8 @@ const Handlers = Runtime.handlers(Commands, {
     import: () => import("./commands/handlers/auth/import"),
     switch: () => import("./commands/handlers/auth/switch"),
   },
-  login: () => import("./commands/handlers/auth/login"),
+  // Modified for AWMate: upstream aliases the top-level `login` to the auth login handler; AWMate's top-level
+  // `login` is its own account sign-in command (handled by ./commands/handlers/login above).
   debug: {
     agents: () => import("./commands/handlers/debug/agents"),
     config: () => import("./commands/handlers/debug/config"),

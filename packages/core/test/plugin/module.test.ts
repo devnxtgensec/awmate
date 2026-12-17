@@ -1,5 +1,5 @@
 import { expect } from "bun:test"
-import { cp, mkdir, realpath, symlink } from "node:fs/promises"
+import { cp, mkdir, symlink } from "node:fs/promises"
 import path from "node:path"
 import {
   Brand,
@@ -456,8 +456,10 @@ it.live("blocks a local plugin before module initialization and honors replaceme
   }),
 )
 
+// Modified for AWMate: GUI-only packages ship a prebuilt CommonJS `./gui-experimental` bundle; upstream points the
+// export at a Psychoscript plugin.toml manifest instead.
 it.live(
-  "loads a GUI-only Psychoscript package under its package name without running it, and leaves a TUI-only one to the TUI",
+  "loads a GUI-only package under its package name without running it, and leaves a TUI-only one to the TUI",
   () =>
     Effect.gen(function* () {
       const directory = yield* tmpdirScoped()
@@ -468,14 +470,12 @@ it.live(
         writeFiles(directory.path, {
           "gui/package.json": JSON.stringify({
             name: "opencode-acme-gui",
-            exports: { "./gui-experimental": "./gui/plugin.toml" },
+            exports: { "./gui-experimental": "./dist/gui-experimental.cjs" },
           }),
-          "gui/gui/plugin.toml": 'id = "acme-gui"\nname = "Acme GUI"\nversion = "0.1.0"\ncontract = "1.19"\n',
-          "gui/gui/init.js": evaluated,
+          "gui/dist/gui-experimental.cjs": evaluated,
           "acme-tui/tui.tsx": evaluated,
         }),
       )
-      const realGuiDir = yield* Effect.promise(() => realpath(path.join(gui, "gui")))
       const modules = yield* PluginModule.make()
       const plugins = yield* Plugin.Service
 
@@ -483,11 +483,7 @@ it.live(
       expect(loaded).toMatchObject({
         id: "opencode-acme-gui",
         features: { gui: true },
-        gui: {
-          directory: realGuiDir,
-          manifest: path.join(realGuiDir, "plugin.toml"),
-          options: { region: "eu" },
-        },
+        gui: { options: { region: "eu" } },
         source: { type: "local", path: gui },
       })
       // The server lists a TUI-only directory as it always has: the TUI loads it from its own config.
@@ -517,10 +513,10 @@ it.live("warns and drops GUI when ./gui-experimental escapes the package root wh
       await writeFiles(directory.path, {
         "pkg/package.json": JSON.stringify({
           name: "opencode-escape-gui",
-          exports: { "./server": "./server.js", "./gui-experimental": "./gui/plugin.toml" },
+          exports: { "./server": "./server.js", "./gui-experimental": "./gui/bundle.cjs" },
         }),
         "pkg/server.js": 'export default { id: "fixture.escape", setup() {} }\n',
-        "outside/plugin.toml": 'id = "escaped"\n',
+        "outside/bundle.cjs": "module.exports = {}\n",
       })
       await symlink(outsideDir, path.join(pluginDir, "gui"), process.platform === "win32" ? "junction" : "dir")
     })

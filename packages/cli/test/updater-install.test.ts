@@ -249,7 +249,9 @@ unix("npm only derives a prefix when the running package is that prefix's global
   }),
 )
 
-it.live("npm upgrades fail when the running copy keeps its old version", () =>
+// Modified for AWMate: gated to POSIX — the fixture's npm-global layout (`lib/node_modules`, `bin/npm`, `--prefix`)
+// and the updater's prefix detection only apply off-Windows, like the other npm-prefix cases above.
+unix("npm upgrades fail when the running copy keeps its old version", () =>
   Effect.gen(function* () {
     const test = yield* installed(npmGlobal)
     const error = yield* test.updater.upgrade("npm", "2.3.4").pipe(Effect.flip)
@@ -283,7 +285,8 @@ const managers = [
 ] as const
 
 managers.forEach((manager) => {
-  it.live(`${manager.label} installs print the ${manager.name} command instead of updating in place`, () =>
+  // Modified for AWMate: POSIX-only, same npm-prefix layout as above.
+  unix(`${manager.label} installs print the ${manager.name} command instead of updating in place`, () =>
     Effect.gen(function* () {
       const test = yield* installed([...manager.directory], true)
       expect(yield* test.updater.method()).toBeUndefined()
@@ -307,7 +310,8 @@ managers.forEach((manager) => {
   ["mise", "installs", "node", "24.22.2"],
   [".volta", "tools", "image", "node", "22.23.4"],
 ].forEach((node) => {
-  it.live(`npm globals under ${node.slice(0, 3).join("/")} stay npm installs`, () =>
+  // Modified for AWMate: POSIX-only, same npm-prefix layout as above.
+  unix(`npm globals under ${node.slice(0, 3).join("/")} stay npm installs`, () =>
     Effect.gen(function* () {
       const test = yield* installed([...node, ...npmGlobal])
       expect(yield* test.updater.managed()).toBeUndefined()

@@ -196,44 +196,41 @@ const loadGui = Effect.fn("PluginModule.loadGui")(function* (
   local: boolean,
   watch: (file: string) => Effect.Effect<void>,
 ) {
-  if (entry.format === "legacy-cjs") {
+  // Modified for AWMate: the Electron desktop evaluates the prebuilt CommonJS bundle, so `legacy-cjs` is the supported
+  // GUI format here. Upstream only loads Psychoscript manifests (its Rune desktop reads them directly).
+  if (entry.format === "psychoscript") {
     yield* Effect.logWarning(
-      "legacy Electron .cjs GUI bundle is no longer supported; migrate to Psychoscript plugin.toml",
-      { pluginID, file: entry.file },
+      "Psychoscript plugin.toml GUI manifests need the Rune desktop; the Electron GUI runtime loads prebuilt CommonJS bundles only",
+      { pluginID, manifest: entry.manifest },
     )
     return undefined
   }
   const resolved = yield* Effect.promise(async () => {
     try {
-      const [realRoot, realManifest] = await Promise.all([
-        realpath(packageRoot),
-        realpath(fileURLToPath(entry.manifest)),
-      ])
-      const info = await stat(realManifest)
-      if (!info.isFile() || !FSUtil.contains(realRoot, realManifest)) return undefined
-      return { directory: path.dirname(realManifest), manifest: realManifest }
+      const [realRoot, realFile] = await Promise.all([realpath(packageRoot), realpath(fileURLToPath(entry.file))])
+      const info = await stat(realFile)
+      if (!info.isFile() || !FSUtil.contains(realRoot, realFile)) return undefined
+      return realFile
     } catch {
       return undefined
     }
   })
   if (!resolved) {
-    yield* Effect.logWarning("ignoring invalid or escaped ./gui-experimental plugin.toml manifest", {
+    yield* Effect.logWarning("ignoring invalid or escaped ./gui-experimental bundle", {
       pluginID,
-      manifest: entry.manifest,
+      file: entry.file,
     })
     return undefined
   }
-  // A local plugin's `plugin.toml` is outside the server entry's import graph: watch it and hash its bytes so edits
-  // reload the GUI without restarting the server entry. (Rune Desktop watches local plugin folders directly on disk.)
-  if (local) yield* watch(resolved.manifest)
-  const manifestHash = local
-    ? yield* Effect.promise(() => readFile(resolved.manifest).then(Hash.sha256, () => undefined))
+  // A local plugin's `./gui-experimental` bundle is outside the server entry's import graph: watch it and hash its
+  // bytes so edits reload the GUI without restarting the server entry. A package's bundle changes only with its
+  // installed version.
+  if (local) yield* watch(resolved)
+  const bundleHash = local
+    ? yield* Effect.promise(() => readFile(resolved).then(Hash.sha256, () => undefined))
     : undefined
-  if (local && !manifestHash) {
-    yield* Effect.logWarning("ignoring unreadable ./gui-experimental plugin.toml manifest", {
-      pluginID,
-      manifest: resolved.manifest,
-    })
+  if (local && !bundleHash) {
+    yield* Effect.logWarning("ignoring unreadable ./gui-experimental bundle", { pluginID, file: resolved })
     return undefined
   }
   // The GUI receives the same options as the server entry; they cross to the app, so they must be JSON.
@@ -243,11 +240,10 @@ const loadGui = Effect.fn("PluginModule.loadGui")(function* (
     ),
   )
   return {
-    directory: resolved.directory,
-    manifest: resolved.manifest,
-    revision: Hash.sha256(JSON.stringify([revision, manifestHash])),
+    file: pathToFileURL(resolved).href,
+    revision: Hash.sha256(JSON.stringify([revision, bundleHash])),
     options: guiOptions,
-  } satisfies GuiBundle
+  } satisfies Generation["gui"]
 })
 
 const loadServer = Effect.fn("PluginModule.loadServer")(function* (

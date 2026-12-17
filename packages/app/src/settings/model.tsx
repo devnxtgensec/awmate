@@ -3,7 +3,6 @@ import { createEffect, createMemo } from "solid-js"
 import { createMediaQuery } from "@solid-primitives/media"
 import { Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 import { createSimpleContext } from "@opencode/ui/context"
-import { setNewIcons } from "@opencode/ui/icon"
 import { timelinePresets, type TimelineCategory, type TimelineDetail } from "@opencode/session-ui/timeline/detail"
 import { persisted } from "@/runtime/persistence/storage"
 import { Persistence } from "@/runtime/persistence/schema"
@@ -357,9 +356,8 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
       void document.fonts?.load(`440 13px ${mono}`).catch(() => undefined)
     })
 
-    const newIcons = withFallback(() => store.general?.newIcons, defaultSettings.general.newIcons)
-    createEffect(() => setNewIcons(newIcons()))
-
+    // Modified for AWMate: upstream retired the "new icons" experiment (the new icon set is now the only one), so the
+    // stored `general.newIcons` preference is kept for compatibility but no longer switches anything.
     const reduceMotion = withFallback(() => store.appearance?.reduceMotion, defaultSettings.appearance.reduceMotion)
     const systemReducedMotion = createMediaQuery("(prefers-reduced-motion: reduce)")
 
@@ -416,7 +414,7 @@ export const { use: useSettings, provider: SettingsProvider } = createSimpleCont
         setTimelineWidth(value: TimelineWidth) {
           setStore("general", "timelineWidth", value)
         },
-        newIcons,
+        newIcons: withFallback(() => store.general?.newIcons, defaultSettings.general.newIcons),
         setNewIcons(value: boolean) {
           setStore("general", "newIcons", value)
         },

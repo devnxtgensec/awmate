@@ -6,6 +6,9 @@ import { isolatedEnv } from "../fixture/environment"
 import { tmpdir } from "../fixture/tmpdir"
 
 // The CLI runs in each test's temporary directory, so pass the package's Bun config explicitly.
+// Modified for AWMate: skipped on Windows — bun 1.4.4 resolves bunfig `preload` modules from the process cwd, so the
+// @opentui/solid preload cannot resolve from a bare temporary directory.
+const spawnable = process.platform === "win32" ? test.skip : test
 const cli = path.join(import.meta.dir, "../..")
 const opencode = [process.execPath, `--config=${path.join(cli, "bunfig.toml")}`, "run", path.join(cli, "src/index.ts")]
 
@@ -84,7 +87,7 @@ function spawnRun(
   })
 }
 
-test.concurrent("run sends the message as typed with regular file attachments", async () => {
+spawnable("run sends the message as typed with regular file attachments", async () => {
   await using directory = await tmpdir()
   const file = path.join(directory.path, "context.txt")
   const link = path.join(directory.path, "linked.txt")

@@ -1,7 +1,7 @@
 import { createEffect, createMemo, createSignal, onCleanup, untrack } from "solid-js"
 import { useLayout } from "@/shell/state/layout"
 import { useGlobal } from "@/runtime/server/runtime"
-import { useTabs } from "@/shell/tabs/tabs"
+import { tabKey, useTabs } from "@/shell/tabs/tabs"
 import { rootSession } from "@/shell/routes/session"
 import {
   cachedRootID,
@@ -53,6 +53,25 @@ export function createRouteTabSync() {
     const ancestor = global.serverCtx(route.server)?.data.session.root(route.sessionId)
 
     return (ancestor ? tabs.sessionTab(route.server, ancestor) : undefined) ?? tabs.sessionTab(route.server, parentID)
+  })
+
+  // Home's project selection is shared across windows; this window's last project can differ.
+  // Automations reads the target to know which folders to ask about the /automation command.
+  createEffect(() => {
+    if (!tabs.recentReady()) return
+    const tab = currentTab()
+
+    if (!tab) return
+
+    const directory =
+      tab.type === "draft"
+        ? tab.directory
+        : (global
+            .serverCtx(tab.server)
+            ?.data.session.get(tab.routeSessionId ?? tab.sessionId)?.location.directory ??
+          tabs.info[tabKey(tab)]?.directory)
+
+    untrack(() => tabs.rememberTarget(tab.server, directory))
   })
 
   const dispatch = (event: RouteTabEvent) =>

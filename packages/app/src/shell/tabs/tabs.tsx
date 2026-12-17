@@ -112,6 +112,7 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
     const [recent, setRecent, , recentReady] = persisted(Persist.window("tabs.recent"), TabStorage.Recent, {
       key: undefined,
+      target: undefined,
     })
 
     const [info, setInfo, , infoReady] = persisted(Persist.window("tabs.info"), TabStorage.Infos, {})
@@ -506,15 +507,31 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
 
         return tab
       },
+      takeDraftSelection(draftID: string) {
+        const tab = store.find((item) => item.type === "draft" && item.draftID === draftID)
+
+        if (!tab) return
+        const box = memory.get<{ range?: { start: number; end: number } }>(tabKey(tab), "initial-selection")
+        const range = box?.range
+
+        if (box) box.range = undefined
+
+        return range
+      },
       /** Opens a draft tab; pass `draftID` to know it before the draft opens. */
       async newDraft(
         draft: Omit<DraftTab, "type" | "draftID"> & { draftID?: string },
         prompt?: string,
         model?: PromptModel,
+        options?: { selection?: { start: number; end: number } },
       ) {
         const draftID = draft.draftID ?? uuid()
         const tab = { ...draft, type: "draft" as const, draftID }
         memory.ensure(tabKey(tab), "prompt", () => createDraftComposerState(draftID, { prompt, model }))
+
+        if (options?.selection) {
+          memory.ensure(tabKey(tab), "initial-selection", () => ({ range: options.selection }))
+        }
         await startTransition(() => {
           preview.clear()
           setStore(
@@ -779,6 +796,14 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         setInfo(key, next)
       },
       select: navigateTab,
+      /** The last project target the route sync observed, for Automations' capability polling. */
+      lastTarget: () => recent.target,
+      rememberTarget(server: ServerConnection.Key, directory: string | undefined) {
+        const target = recent.target
+
+        if (target?.server === server && target.directory === directory) return
+        setRecent("target", { server, directory })
+      },
       remember(tab: Tab) {
         preview.activate(tab)
         const key = tabKey(tab)
@@ -828,6 +853,27 @@ export const { use: useTabs, provider: TabsProvider } = createSimpleContext({
         }
 
         navigate("/")
+      },
+      toggleAutomations(input: { automations: boolean; current?: Tab }) {
+        if (input.automations) {
+          const tab = store.find((tab) => tabKey(tab) === recentKey())
+
+          if (tab) {
+            navigateTab(tab)
+
+            return
+          }
+
+          navigate("/")
+
+          return
+        }
+
+        if (input.current) {
+          setRecentKey(tabKey(input.current))
+        }
+
+        navigate("/automations")
       },
       state<T>(tab: Tab, name: string, init: () => T) {
         return memory.ensure(tabKey(tab), name, init)

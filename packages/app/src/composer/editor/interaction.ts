@@ -27,7 +27,7 @@ import {
   type ComposerInteractionState,
   type ComposerSavedDraft,
 } from "../suggestions/machine"
-import { getCursorPosition, setCursorPosition } from "./dom"
+import { getCursorPosition, setCursorPosition, setSelectionRange } from "./dom"
 import { clonePrompt, isAttachment, promptLength } from "../prompt-parts"
 import type { ComposerDelivery, ComposerQueue } from "../adapter"
 import { isCommentItem } from "../state"
@@ -116,22 +116,32 @@ export function createComposerEditor(input: {
   let fileInput: HTMLInputElement | undefined
   let focusFrame: number | undefined
   let focusCursor: number | undefined
+  let focusSelectionEnd: number | undefined
 
   const cancelFocus = () => {
     if (focusFrame === undefined) return
     cancelAnimationFrame(focusFrame)
     focusFrame = undefined
     focusCursor = undefined
+    focusSelectionEnd = undefined
   }
 
   const flushFocus = () => {
     const cursor = focusCursor
 
     if (cursor === undefined) return
+    const selectionEnd = focusSelectionEnd
     cancelFocus()
 
     if (!editor) return
     editor.focus()
+
+    if (selectionEnd !== undefined && selectionEnd > cursor) {
+      setSelectionRange(editor, cursor, selectionEnd)
+
+      return
+    }
+
     setCursorPosition(editor, cursor)
   }
 
@@ -585,11 +595,16 @@ export function createComposerEditor(input: {
     if (contextList.grouped.state === "ready" && contextList.flat().length === 0) dispatch({ type: "popover.close" })
   })
 
-  const restoreFocus = (cursor = draft.state.cursor ?? promptLength(draft.state.prompt)) => {
+  const restoreFocus = (cursor = draft.state.cursor ?? promptLength(draft.state.prompt), selectionEnd?: number) => {
     cancelFocus()
     focusCursor = cursor
+    focusSelectionEnd = selectionEnd
     focusFrame = requestAnimationFrame(flushFocus)
   }
+
+  // Focus for a draft that just loaded: the caret lands as with restoreFocus, but the user has not started writing.
+  const focusDraft = (cursor = draft.state.cursor ?? promptLength(draft.state.prompt), selectionEnd?: number) =>
+    restoreFocus(cursor, selectionEnd)
 
   const applyHistory = (entry: ComposerHistoryEntry, options?: { focus?: boolean; cursor?: number }) => {
     input.history?.restore?.(entry.metadata)
@@ -728,6 +743,7 @@ export function createComposerEditor(input: {
       input.onEditor?.(element)
     },
     restoreFocus,
+    focusDraft,
     onInput(value: string, prompt?: ComposerPersistedState["prompt"], cursor?: number) {
       cancelFocus()
 

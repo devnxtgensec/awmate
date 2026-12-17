@@ -308,6 +308,7 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   return true
                 }
 
+                case "automations":
                 case "settings":
                 case "connect":
                 case "components":
@@ -399,8 +400,52 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
               </Show>
             )
 
+            const toggleAutomations = () =>
+              tabs.toggleAutomations({ automations: layout.route().type === "automations", current: currentTab() })
+
+            const automationsButton = (vertical = false) => (
+              <Show
+                when={vertical}
+                fallback={
+                  <Tooltip placement="bottom" value={language.t("automations.title")} class="shrink-0">
+                    <IconButton
+                      type="button"
+                      variant="ghost-muted"
+                      size="large"
+                      class="!w-9 shrink-0"
+                      icon={<Icon name="clock" />}
+                      state={layout.route().type === "automations" ? "pressed" : undefined}
+                      onClick={toggleAutomations}
+                      aria-label={language.t("automations.title")}
+                      aria-pressed={layout.route().type === "automations"}
+                    />
+                  </Tooltip>
+                }
+              >
+                <Tooltip placement="bottom" value={language.t("automations.title")}>
+                  <IconButton
+                    type="button"
+                    variant="ghost-muted"
+                    size="large"
+                    class="!w-7 shrink-0"
+                    icon={<Icon name="clock" />}
+                    state={layout.route().type === "automations" ? "pressed" : undefined}
+                    onClick={toggleAutomations}
+                    aria-label={language.t("automations.title")}
+                    aria-pressed={layout.route().type === "automations"}
+                  />
+                </Tooltip>
+              </Show>
+            )
+
             // "Modified for AWMate": remove the Home shortcut; project folders are the navigation root.
             command.register("titlebar-home", () => [
+              {
+                id: "automations.open",
+                title: language.t("automations.title"),
+                category: language.t("command.category.view"),
+                onSelect: toggleAutomations,
+              },
               {
                 id: "sessions.search",
                 title: language.t("command.session.search"),
@@ -572,7 +617,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                   <WindowsAppMenu command={command} platform={platform} />
                 </Show>
                 <Show when={!mobile() && !props.verticalTabs}>
-                  <div class="flex shrink-0 items-center gap-0.5">{searchButton()}</div>
+                  <div class="flex shrink-0 items-center gap-0.5">
+                    {searchButton()}
+                    {automationsButton()}
+                  </div>
                 </Show>
 
                 <Show
@@ -756,7 +804,10 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
                             {/* Modified for AWMate: sidebar header and chat shortcut. */}
                             <div class="mb-2 flex h-10 w-full shrink-0 items-center gap-1 px-1">
                               <span class="me-auto truncate px-1 text-[17px] font-semibold">AWMate</span>
-                              <div class="w-7 shrink-0">{searchButton(true)}</div>
+                              <div class="flex shrink-0 items-center gap-0.5">
+                                {searchButton(true)}
+                                {automationsButton(true)}
+                              </div>
                             </div>
                               <RecentlyClosedTabsMenu
                                 vertical

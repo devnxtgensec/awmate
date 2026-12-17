@@ -318,7 +318,10 @@ jobs:
           - runner: ubuntu-24.04-arm
             target: linux-arm64
             asset: awmate-cli-linux-arm64
-          - runner: windows-11-arm
+          # Cross-build windows-arm64 on an x64 host: the workerd dependency has no win32-arm64
+          # binary and its postinstall hard-fails on native windows-11-arm runners (upstream
+          # cross-compiles this target the same way).
+          - runner: windows-2025
             target: windows-arm64
             asset: awmate-cli-windows-arm64.exe
           - runner: ubuntu-24.04

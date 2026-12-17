@@ -1,22 +1,27 @@
 import { ErrorBoundary, type ValidComponent } from "solid-js"
 import { Dynamic } from "solid-js/web"
 
-function fn(value: unknown): value is (...args: never[]) => unknown {
+// The lab mocks render story modules picked at runtime: a module's exports are arbitrary values,
+// so the harness must probe and cast them. The ErrorBoundary render below catches a bad pick.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- module exports are arbitrary values with no schema to parse
+function isCallable(value: unknown): boolean {
+  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- module exports are arbitrary values with no schema to parse
   return typeof value === "function"
 }
 
+// oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- a story module's exports are arbitrary until picked
 function pick(mod: Record<string, unknown>, name?: string) {
-  if (name && fn(mod[name])) return mod[name]
+  if (name && isCallable(mod[name])) return mod[name]
 
-  if (fn(mod.default)) return mod.default
+  if (isCallable(mod.default)) return mod.default
 
   const preferred = Object.keys(mod)
     .filter((k) => k[0] && k[0] === k[0].toUpperCase())
-    .find((k) => fn(mod[k]))
+    .find((k) => isCallable(mod[k]))
 
   if (preferred) return mod[preferred]
 
-  const first = Object.keys(mod).find((k) => fn(mod[k]))
+  const first = Object.keys(mod).find((k) => isCallable(mod[k]))
 
   if (first) return mod[first]
 
@@ -32,11 +37,15 @@ function pick(mod: Record<string, unknown>, name?: string) {
 
 export function create(input: {
   title: string
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- story modules export arbitrary values; pick() narrows them
   mod: Record<string, unknown>
   name?: string
+  // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- story args are the story's own arbitrary props
   args?: Record<string, unknown>
 }) {
-  const component = pick(input.mod, input.name) as unknown as ValidComponent
+  // SAFETY: pick() only returns callables from the module, and the ErrorBoundary render below
+  // catches a pick that still fails to render as a component.
+  const component = pick(input.mod, input.name) as ValidComponent
 
   return {
     meta: {
@@ -45,6 +54,7 @@ export function create(input: {
     },
     Basic: {
       args: input.args ?? {},
+      // oxlint-disable-next-line anti-slop/no-unsafe-dictionary-type -- story args are the story's own arbitrary props
       render: (args: Record<string, unknown>) => {
         return (
           <ErrorBoundary

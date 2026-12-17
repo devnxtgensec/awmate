@@ -78,6 +78,7 @@ const SURFACES = {
 
 // The default theme's tokens for each scheme, so the in-context mocks show both at once whatever the lab shows.
 const THEMES = (() => {
+  // SAFETY: oc2 is the lab's copy of the shipped theme JSON, which resolveThemeV2 parses in the app.
   const theme = resolveThemeV2(oc2 as DesktopTheme)
 
   return { dark: themeV2ToCss(theme.dark), light: themeV2ToCss(theme.light) }
@@ -542,7 +543,10 @@ function readStars(): string[] {
   try {
     const value: unknown = JSON.parse(localStorage.getItem(STARS_KEY) ?? "[]")
 
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []
+    return Array.isArray(value)
+      ? // oxlint-disable-next-line anti-slop/no-runtime-typeof -- a stored star list is raw JSON; this narrows its own union
+        value.filter((id): id is string => typeof id === "string")
+      : []
   } catch {
     return []
   }

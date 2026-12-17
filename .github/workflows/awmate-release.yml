@@ -338,8 +338,12 @@ jobs:
         with:
           persist-credentials: false
 
+      # Cross-compiled targets (windows-arm64) embed platform binaries such as @opencode/pty for a
+      # different architecture than the host, so install optional deps for every platform.
       - name: Set up Bun and dependencies
         uses: ./.github/actions/setup-bun
+        with:
+          install-flags: "--os=* --cpu=*"
 
       - name: Build the CLI
         working-directory: packages/cli

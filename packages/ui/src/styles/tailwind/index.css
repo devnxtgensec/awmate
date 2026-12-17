@@ -2,6 +2,18 @@
 
 @import "tailwindcss/theme.css" layer(theme);
 @import "tailwindcss/utilities.css" layer(utilities) source(none);
+/* Modified for AWMate: the GUI lives across several packages, so utilities must be generated for each
+   of them, not only this package's src (upstream's single-tree layout only needs the last block). */
+@source "../../../../app/src";
+@source "../../../../app/index.html";
+@source not "../../../../app/src/i18n";
+@source not "../../../../app/src/**/*.test.{ts,tsx}";
+@source "../../../../desktop/src/renderer";
+@source not "../../../../desktop/src/renderer/**/*.test.{ts,tsx}";
+@source "../../../../session-ui/src";
+@source "../../../../gui-plugins/src";
+@source not "../../../../session-ui/src/**/*.test.{ts,tsx}";
+@source "../../../../stories";
 @source "../../../src";
 @source not "../../../src/assets";
 @source not "../../../src/i18n";

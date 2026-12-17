@@ -20,6 +20,11 @@ jobs:
     outputs:
       version: ${{ steps.version.outputs.version }}
     steps:
+      - name: Check out AWMate main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
       - name: Calculate next installer version
         id: version
         shell: bash
@@ -27,7 +32,14 @@ jobs:
           set -eo pipefail
           previous=$(curl -fsSL https://github.com/devnxtgensec/awmate/releases/latest/download/latest.yml | sed -nE "s/^version: ([0-9]+[.][0-9]+[.][0-9]+).*$/\1/p")
           [[ "$previous" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]
-          echo "version=${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3]+1))" >> "$GITHUB_OUTPUT"
+          next="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3]+1))"
+          # Modified for AWMate: a synced upstream package.json can move the version series ahead of the
+          # last release (the 2.5.x rebase jumped from 2.2.x). Take the higher of the two so the series
+          # never goes backwards; electron-updater only needs a strictly increasing semver.
+          floor=$(sed -nE 's/^[[:space:]]*"version":[[:space:]]*"([0-9]+\.[0-9]+\.[0-9]+)".*/\1/p' package.json | head -1)
+          [[ "$floor" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]
+          version=$(printf '%s\n%s\n' "$next" "$floor" | sort -V | tail -1)
+          echo "version=$version" >> "$GITHUB_OUTPUT"
 
   build-windows:
     needs: version

@@ -276,7 +276,7 @@ function AWMateAccessGate(props: ParentProps) {
             </Show>
 
             <Button
-              class="mb-6 h-11 w-full cursor-pointer rounded-lg text-14-medium transition duration-150 hover:brightness-110 active:brightness-95 motion-reduce:transition-none"
+              class="mb-6 h-11 w-full cursor-pointer rounded-lg text-14-medium transition duration-150 hover:brightness-[0.94] active:brightness-[0.90] motion-reduce:transition-none"
               variant="submit"
               disabled={state.busy || state.phase === "checking"}
               onClick={() => void signIn()}

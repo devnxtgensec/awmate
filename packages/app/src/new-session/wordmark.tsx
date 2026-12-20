@@ -164,15 +164,15 @@ export function NewSessionWordmark(props: {
   if (import.meta.env.AWMATE_BUILD === "true") {
     const lines = [
       "                ",
-      "█▀▀█ █ █ █ █▀█▀█",
-      "█▀▀█ █ █ █ █ █ █",
-      "▀  ▀ ▀▀▀▀▀ ▀ ▀ ▀",
+      "█▀▀▀█ █ █ █ █▀█▀█",
+      "█▀▀▀█ █ █ █ █ █ █",
+      "▀   ▀ ▀▀▀▀▀ ▀ ▀ ▀",
     ]
     const right = [
       "             ",
-      "█▀▀█ ▀▀█▀▀ █▀▀▀",
-      "█▀▀█   █   █▀▀▀",
-      "▀  ▀   ▀   ▀▀▀▀",
+      "█▀▀▀█ ▀▀█▀▀ █▀▀▀▀",
+      "█▀▀▀█   █   █▀▀▀▀",
+      "▀   ▀   ▀   ▀▀▀▀▀",
     ]
     const joined = lines.map((line, index) => `${line} ${right[index] ?? ""}`)
     return (

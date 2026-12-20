@@ -157,6 +157,7 @@ export async function prepareGateway() {
   // provider, so an account an administrator allows it for gets that provider back
   // in the model picker; everyone else keeps AWMate only.
   process.env.OPENCODE_CONFIG_CONTENT = JSON.stringify({
+    ...(result.account.gatewayEnabled && models.includes("glm5.3-flash") ? { model: "awmate/glm5.3-flash" } : {}),
     policies: [
       { action: "provider.use", resource: "*", effect: "deny" },
       ...(result.account.gatewayEnabled ? [{ action: "provider.use", resource: "awmate", effect: "allow" }] : []),

@@ -161,17 +161,18 @@ export function NewSessionWordmark(props: {
 }) {
   // Modified for AWMate: this screen shows the brand logo with the pixel AWMATE wordmark above the
   // composer - a single horizontal line, deliberately very light so it never competes with the chat.
+  // Themed with the text token (not raw white) so it stays visible in light and dark modes.
   if (import.meta.env.AWMATE_BUILD === "true") {
     const lines = [
       "                ",
       "█▀▀▀█ █ █ █ █▀█▀█",
-      "█▀▀▀█ █ █ █ █ █ █",
+      "█▄▄▄█ █ █ █ █ █ █",
       "▀   ▀ ▀▀▀▀▀ ▀ ▀ ▀",
     ]
     const right = [
       "             ",
       "█▀▀▀█ ▀▀█▀▀ █▀▀▀▀",
-      "█▀▀▀█   █   █▀▀▀▀",
+      "█▄▄▄█   █   █▄▄▄ ",
       "▀   ▀   ▀   ▀▀▀▀▀",
     ]
     const joined = lines.map((line, index) => `${line} ${right[index] ?? ""}`)
@@ -179,7 +180,7 @@ export function NewSessionWordmark(props: {
       <div ref={props.ref} data-component="new-session-wordmark" class="flex flex-col items-center gap-3">
         <img src="./awmate-logo.png" alt="AWMate" class="h-24 max-w-full object-contain" />
         <pre
-          class="select-none font-mono text-[clamp(11px,1.15vw,17px)] leading-[1.08] text-white opacity-[0.07]"
+          class="select-none font-mono text-[clamp(11px,1.15vw,17px)] leading-[1.08] text-v2-text-text-base opacity-[0.1]"
           aria-hidden="true"
         >
           {joined.join("\n")}

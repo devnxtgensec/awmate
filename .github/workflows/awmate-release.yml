@@ -755,9 +755,12 @@ jobs:
 
   # Updates the Homebrew tap formula whenever a release ships darwin CLI binaries. Runs after
   # attach-cli-darwin so the checksums are attached to the release before this reads them.
+  # Needs attach-macos: the cask update reads the desktop mac zip checksums, which only exist
+  # once the mac assets are attached. Still runs when the mac attach was skipped (mac build
+  # failed) — the script then leaves the cask on its previous version.
   update-homebrew:
-    needs: [version, publish, attach-cli-darwin]
-    if: always() && needs.publish.result == 'success' && needs.attach-cli-darwin.result == 'success'
+    needs: [version, publish, attach-cli-darwin, attach-macos]
+    if: always() && needs.publish.result == 'success' && needs.attach-cli-darwin.result == 'success' && (needs.attach-macos.result == 'success' || needs.attach-macos.result == 'skipped')
     continue-on-error: true
     runs-on: ubuntu-24.04
     permissions:

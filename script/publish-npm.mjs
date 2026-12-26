@@ -46,6 +46,21 @@ function npm(args, cwd = root) {
   return result.status
 }
 
+// npm reports "the token may not publish this scope" as E404 on PUT, not 403 — the error looks
+// like a missing package when the real problem is the NPM_TOKEN's account. Attach the fix so a
+// failed release explains itself instead of needing log archaeology.
+function explainPublishFailure(name) {
+  if (!name.startsWith(`@awmate/`)) return "npm publish failed"
+  return (
+    `npm publish failed for ${name}. A 404 on PUT for an existing @awmate package means the NPM_TOKEN\n` +
+    `account lacks publish rights to the @awmate npm org (npm returns 404, not 403, in that case). Fix:\n` +
+    `  1. Check which account the token belongs to: https://www.npmjs.com/settings/~/tokens\n` +
+    `  2. From the awmate org owner, invite that account with the owner role (https://www.npmjs.com/org/awmate → Members),\n` +
+    `     or generate a granular token with "Read and write" on the @awmate org's packages.\n` +
+    `  3. Update the NPM_TOKEN secret under Settings → Secrets and variables → Actions, then re-run the failed publish jobs.`
+  )
+}
+
 const optionalDependencies = {}
 const published = []
 const skipped = []
@@ -84,7 +99,7 @@ for (const { target, os, cpu, exe } of targets) {
       shell: process.platform === "win32",
     })
     if (view.status === 0 && view.stdout.trim() === version) console.warn(`${name}@${version} already on npm; continuing`)
-    else throw new Error(`npm publish failed for ${name}`)
+    else throw new Error(`${explainPublishFailure(name)} (npm publish failed for ${name})`)
   }
   published.push(name)
   console.log(`published ${name}@${version}`)
@@ -120,7 +135,7 @@ function publishLauncher(deps) {
       encoding: "utf8",
       shell: process.platform === "win32",
     })
-    if (!(view.status === 0 && view.stdout.trim() === version)) throw new Error(`npm publish failed for @awmate/cli`)
+    if (!(view.status === 0 && view.stdout.trim() === version)) throw new Error(`${explainPublishFailure("@awmate/cli")} (npm publish failed for @awmate/cli)`)
   }
   console.log(`published @awmate/cli@${version}`)
 }

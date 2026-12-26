@@ -620,12 +620,36 @@ jobs:
           fi
           gh release upload "$TAG" "${files[@]}" --clobber
 
+  # Fails the run in ~2 minutes when NPM_TOKEN cannot publish @awmate packages, instead of
+  # surfacing a 404 only after the 40-minute builds. The registry answers 404 — not 403 — on
+  # PUT for scoped publishes the token may not perform.
+  npm-preflight:
+    needs: [version]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    steps:
+      - name: Check out AWMate main
+        uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
+        with:
+          persist-credentials: false
+
+      - name: Set up Node
+        uses: actions/setup-node@1d0ff469b7ec7b3cb9d8673fde0c81c44821de2a # v4.2.0
+        with:
+          node-version: 22
+
+      - name: Verify npm publish rights
+        env:
+          NPM_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: node script/npm-preflight.mjs
+
   # Publishes the CLI to npm: the Windows and Linux platform packages plus the @awmate/cli launcher.
   # Never blocked by the darwin build - the darwin packages publish in their own job, and the
   # GitHub release itself never depends on npm.
   publish-npm:
-    needs: [version, publish, build-cli]
-    if: always() && needs.publish.result == 'success'
+    needs: [version, publish, build-cli, npm-preflight]
+    if: always() && needs.publish.result == 'success' && needs.build-cli.result == 'success' && needs.npm-preflight.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -662,8 +686,8 @@ jobs:
   # The darwin platform packages publish in their own job whenever the macOS build gets a runner.
   # A failure here is retried by awmate-release-retry until the packages are on npm.
   publish-npm-darwin:
-    needs: [version, publish, build-cli-darwin]
-    if: always() && needs.publish.result == 'success' && needs.build-cli-darwin.result == 'success'
+    needs: [version, publish, build-cli-darwin, npm-preflight]
+    if: always() && needs.publish.result == 'success' && needs.build-cli-darwin.result == 'success' && needs.npm-preflight.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       contents: read

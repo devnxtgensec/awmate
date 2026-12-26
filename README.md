@@ -15,64 +15,133 @@
 
 ---
 
-AWMate (Assistive Workmate) is an AI coding agent for your terminal and desktop: it
+AWMate (Assistive Workmate) is an AI coding agent for your desktop and terminal. It
 understands your codebase, edits files, runs commands, and handles multi-step work —
-with plans in rupees, a free daily allowance, and a gateway that routes to the best
-models. Sign in with `awmate login` and start working.
+powered by the AWMate Gateway, with models like GLM 5.3 Flash (1M context) included.
+Sign in with Google and start free: **10 credits of usage every day, no plan needed.**
 
-## Installation
+- **Desktop app** — full GUI for Windows, macOS and Linux
+- **CLI + TUI** — the same agent in your terminal, one binary, no dependencies
+- **AWMate Gateway** — managed models, metered in credits, plans in rupees
+
+## Download the desktop app
+
+Get the latest build from [**awmate.nxtgensec.org/download**](https://awmate.nxtgensec.org/download)
+or straight from the [releases page](https://github.com/devnxtgensec/awmate/releases/latest).
+
+### Windows 10 / 11
+
+1. Download **`awmate-desktop-win-x64.exe`**
+2. Run the installer and follow the prompts
+3. Open **AWMate** from the Start menu and sign in with Google
+
+Updates arrive automatically inside the app.
+
+### macOS
+
+1. Download the build for your Mac:
+   - **Apple Silicon** (M1–M4) → `awmate-desktop-mac-arm64.zip`
+   - **Intel** → `awmate-desktop-mac-x64.zip`
+   - Not sure? Open the **About This Mac** window from the Apple menu: "Chip: Apple M…" means Silicon, "Processor: Intel" means Intel
+2. Double-click the `.zip` in Downloads to unzip it
+3. Drag **AWMate.app** into **Applications**
+4. First launch only (the build is not notarized): **right-click AWMate.app → Open → Open**,
+   or run `xattr -cr /Applications/AWMate.app` in Terminal. macOS never asks again.
+
+Prefer Homebrew? One command installs and opens without any warning:
 
 ```bash
-# macOS and Linux
-curl -fsSL https://awmate.nxtgensec.org/install | bash
-
-# Windows (PowerShell)
-irm https://awmate.nxtgensec.org/install.ps1 | iex
-
-# npm (all platforms)
-npm i -g @awmate/cli@latest
-
-# Homebrew (macOS and Linux)
-brew install devnxtgensec/tap/awmate
+brew install --cask nxtgensec/tap/awmate
 ```
 
-The installers verify every download (SHA-256) and support in-place upgrades while
-AWMate is running — reopen the app to finish an update.
+### Linux
 
-### Desktop app
+| Package | Install |
+| --- | --- |
+| AppImage (portable) | `chmod +x awmate-desktop-linux-x86_64.AppImage && ./awmate-desktop-linux-x86_64.AppImage` |
+| Debian / Ubuntu | `sudo dpkg -i awmate-desktop-linux-amd64.deb` |
+| Fedora / RHEL | `sudo dnf install awmate-desktop-linux-x86_64.rpm` |
 
-AWMate is also available as a desktop application for [download](https://awmate.nxtgensec.org/download).
+## Install the CLI
 
-| Platform              | Status                                  | Download                              |
-| --------------------- | --------------------------------------- | ------------------------------------- |
-| Windows 10 / 11       | ✅ Available                            | `awmate-desktop-win-x64.exe`          |
-| macOS (Apple Silicon) | Beta                                    | `awmate-desktop-mac-arm64.zip`        |
-| macOS (Intel)         | Beta                                    | `awmate-desktop-mac-x64.zip`          |
-| Linux                 | Beta                                    | `.deb`, `.rpm`, or `.AppImage`        |
+One binary per platform — no Node.js, Python or Docker needed.
 
-## Agents
+```bash
+# macOS and Linux (installs to ~/.awmate/bin, verifies the SHA-256, sets up PATH)
+curl -fsSL https://awmate.nxtgensec.org/install | bash
 
-AWMate includes two built-in agents you can switch between with the `Tab` key.
+# Windows (PowerShell — installs to %USERPROFILE%\.awmate\bin and adds it to your PATH)
+irm https://awmate.nxtgensec.org/install.ps1 | iex
+
+# Homebrew (macOS and Linux)
+brew install nxtgensec/tap/awmate
+
+# npm (any OS with Node.js; works with pnpm, yarn and mise too)
+npm install -g @awmate/cli
+```
+
+## Getting started
+
+1. **Sign in** — run `awmate login` in the terminal (or click **Sign in with Google** in the
+   desktop app). A browser opens, you approve, and you are back in. Every account gets
+   **10 free credits daily**.
+2. **Start a session** — launch `awmate` in your project folder, or open the desktop app.
+   Describe what you want built; AWMate reads the codebase, proposes edits, and runs commands
+   with your approval.
+3. **Switch models** — the gateway serves GLM 5.3 Flash by default (1M context), plus
+   DeepSeek V4.1 Flash, Gemma 4 and Sarvam 105B. Pick one in the model picker or
+   `/models` in the TUI.
+
+Two built-in agents switch with the `Tab` key:
 
 - **build** — default, full-access agent for development work
-- **plan** — read-only agent for analysis and code exploration
-  - Denies file edits by default
-  - Asks permission before running bash commands
-  - Ideal for exploring unfamiliar codebases or planning changes
+- **plan** — read-only agent for analysis and code exploration (denies edits, asks before
+  running commands)
 
-A **general** subagent for complex searches and multi-step tasks is also included and
-can be invoked with `@general` in messages.
+A **general** subagent for complex searches and multi-step tasks is available with
+`@general` in messages.
+
+## Pricing and credits
+
+Credits are the usage balance you see in the app; metering happens under the hood in the
+gateway. Every signed-in account gets **10 free credits daily** — top up only when you
+need more at [awmate.nxtgensec.org/account](https://awmate.nxtgensec.org/account).
+
+| Plan | Price | Credits | Period | Daily ceiling |
+| --- | ---: | ---: | --- | ---: |
+| Free | ₹0 | 10/day | rolling | 10/day |
+| Quick Start | ₹19 | 20 | 7 days | — |
+| Exam | ₹99 | 100 | 30 days | — |
+| Starter | ₹299 | 300 | 30 days | — |
+| Heavy Plus | ₹999 | 1,000 | 30 days | 100/day |
+| Pro | ₹2,999 | 3,000 | 30 days | 300/day |
+| Ultra Pro | ₹9,999 | 10,000 | 30 days | 1,000/day |
+| ProMax | ₹19,999 | 20,000 | 30 days | 2,000/day |
+
+Buying a plan again while credits remain **stacks the unused balance** on top of the new
+allowance — you never lose paid credits. The CLI, desktop app and website share one
+account and one balance.
 
 ## Documentation
 
 Configuration, providers, agents, plugins, skills, MCP, the SDK and the HTTP API are
 documented at [**awmate.nxtgensec.org/docs**](https://awmate.nxtgensec.org/docs).
+Questions or issues? [Open a GitHub issue](https://github.com/devnxtgensec/awmate/issues)
+or write to [contact@nxtgensec.org](mailto:contact@nxtgensec.org).
 
-## Pricing
+## Building from source
 
-Start free — every account gets ₹9 of usage daily, no plan needed. When you need more,
-pick a plan at [awmate.nxtgensec.org](https://awmate.nxtgensec.org): one credit equals
-₹1 of usage.
+The repository is a Bun + TypeScript monorepo (desktop app in `packages/desktop`, web app in
+`packages/app`, terminal UI in `packages/tui`, Rust TUI in `packages/cli-rs`).
+
+```bash
+bun install
+bun run check     # lint + typecheck
+```
+
+Development workflows and repo conventions live in [AGENTS.md](AGENTS.md); the release
+pipeline and its runbook in [RELEASING.md](RELEASING.md). Pushes to `main` are built and
+published automatically for Windows, macOS and Linux.
 
 ## Attribution
 

@@ -99,7 +99,7 @@ export function LoadingSplash(props: {
                     class="select-none font-mono text-[clamp(11px,1.15vw,17px)] leading-[1.08] text-v2-text-text-base opacity-20"
                     aria-hidden="true"
                   >
-                    {"█▀▀▀█ █ █ █ █▀█▀█ █▀▀▀█ ▀▀█▀▀ █▀▀▀▀\n█▄▄▄█ █ █ █ █ █ █ █▄▄▄█   █   █▄▄▄  \n▀   ▀ ▀▀▀▀▀ ▀ ▀ ▀ ▀   ▀   ▀   ▀▀▀▀▀"}
+                    {"█▀▀▀█ █ █ █ █▀█▀█ █▀▀▀█ ▀▀█▀▀ █▀▀▀▀\n█▀▀▀█ █ █ █ █ █ █ █▀▀▀█   █   █▀▀▀▀\n▀   ▀ ▀▀▀▀▀ ▀ ▀ ▀ ▀   ▀   ▀   ▀▀▀▀▀"}
                   </pre>
                 </div>
               ) : (

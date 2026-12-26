@@ -166,13 +166,13 @@ export function NewSessionWordmark(props: {
     const lines = [
       "                ",
       "█▀▀▀█ █ █ █ █▀█▀█",
-      "█▄▄▄█ █ █ █ █ █ █",
+      "█▀▀▀█ █ █ █ █ █ █",
       "▀   ▀ ▀▀▀▀▀ ▀ ▀ ▀",
     ]
     const right = [
       "             ",
       "█▀▀▀█ ▀▀█▀▀ █▀▀▀▀",
-      "█▄▄▄█   █   █▄▄▄ ",
+      "█▀▀▀█   █   █▀▀▀▀",
       "▀   ▀   ▀   ▀▀▀▀▀",
     ]
     const joined = lines.map((line, index) => `${line} ${right[index] ?? ""}`)

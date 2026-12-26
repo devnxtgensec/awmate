@@ -1,6 +1,7 @@
 // Updates the Homebrew tap formula for a release. Env: VERSION (e.g. 2.2.41), TAP_TOKEN (a GitHub
 // token with push access to devnxtgensec/homebrew-tap). Reads the release's darwin/linux CLI
-// checksums, generates Formula/awmate.rb and commits it to the tap.
+// checksums, generates Formula/awmate.rb and commits it to the tap. When the release also ships
+// desktop mac zips, regenerates Casks/awmate.rb from their checksums.
 // Run from the repository root with node script/update-homebrew.mjs.
 
 const repo = "devnxtgensec/awmate"
@@ -76,19 +77,56 @@ const formula = `class Awmate < Formula
 end
 `
 
-const content = formula
-const existing = await fetch(`https://api.github.com/repos/${tapRepo}/contents/Formula/awmate.rb`, { headers })
-let sha
-if (existing.ok) sha = (await existing.json()).sha
+async function putTapFile(path, content, message) {
+  const existing = await fetch(`https://api.github.com/repos/${tapRepo}/contents/${path}`, { headers })
+  const sha = existing.ok ? (await existing.json()).sha : undefined
+  const put = await fetch(`https://api.github.com/repos/${tapRepo}/contents/${path}`, {
+    method: "PUT",
+    headers: { ...headers, "Content-Type": "application/json" },
+    body: JSON.stringify({
+      message,
+      content: Buffer.from(content, "utf8").toString("base64"),
+      ...(sha ? { sha } : {}),
+    }),
+  })
+  if (!put.ok) throw new Error(`${path} update failed (${put.status}): ${await put.text()}`)
+  console.log(`${path} updated for ${tag} in ${tapRepo}`)
+}
 
-const put = await fetch(`https://api.github.com/repos/${tapRepo}/contents/Formula/awmate.rb`, {
-  method: "PUT",
-  headers: { ...headers, "Content-Type": "application/json" },
-  body: JSON.stringify({
-    message: `awmate ${tag}`,
-    content: Buffer.from(content, "utf8").toString("base64"),
-    ...(sha ? { sha } : {}),
-  }),
-})
-if (!put.ok) throw new Error(`Formula update failed (${put.status}): ${await put.text()}`)
-console.log(`Formula/awmate.rb updated for ${tag} in ${tapRepo}`)
+await putTapFile("Formula/awmate.rb", formula, `awmate ${tag}`)
+
+// Desktop mac checksums are optional: a release that ships only the CLI (or whose desktop
+// build has not attached its zips yet) leaves the cask on its previous version.
+const macArm = await sha256Of(`awmate-desktop-mac-arm64.zip.sha256`)
+const macX64 = await sha256Of(`awmate-desktop-mac-x64.zip.sha256`)
+if (macArm && macX64) {
+  const cask = `cask "awmate" do
+  arch arm: "arm64", intel: "x64"
+
+  version "${version}"
+  sha256 arm:   "${macArm}",
+         intel: "${macX64}"
+
+  url "https://github.com/${repo}/releases/download/${tag}/awmate-desktop-mac-#{arch}.zip"
+  name "AWMate"
+  desc "Assistive Workmate - the AI coding agent desktop app"
+  homepage "https://awmate.nxtgensec.org"
+
+  livecheck do
+    url "https://github.com/devnxtgensec/awmate/releases/latest"
+    regex(%r{/v?(\d+(?:\.\d+)+)/}i)
+  end
+
+  app "AWMate.app"
+
+  caveats <<~EOS
+    The app is built without a paid Apple certificate. Homebrew installs it without the
+    quarantine flag, so it opens normally. If macOS ever shows a warning, right-click
+    AWMate.app and choose Open.
+  EOS
+end
+`
+  await putTapFile("Casks/awmate.rb", cask, `awmate cask ${tag}`)
+} else {
+  console.log(`Release ${tag} has no desktop mac checksums; Casks/awmate.rb left unchanged.`)
+}

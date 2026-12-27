@@ -236,8 +236,11 @@ export async function signIn(openExternal: (url: string) => Promise<void>) {
 
     await openExternal(login.loginUrl)
 
-    // Modified for AWMate: keep the main-process attempt bounded to the same minute shown by the sign-in UI.
-    const expiresAt = Math.min(login.expiresAt * 1000, Date.now() + 60_000)
+    // Modified for AWMate: poll for the platform code's whole lifetime (10 minutes). The browser
+    // return may never fire — browsers silently swallow custom-scheme redirects after the first
+    // prompt — so the poll loop is what completes sign-in, and a user reading Google's account
+    // chooser must not lose the attempt to an arbitrary one-minute bound.
+    const expiresAt = Math.min(login.expiresAt * 1000, Date.now() + 600_000)
 
     while (Date.now() < expiresAt) {
       if (attempt.controller.signal.aborted) throw new Error("AWMate sign-in was canceled")

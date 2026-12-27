@@ -165,12 +165,12 @@ function AWMateAccessGate(props: ParentProps) {
     if (!required || state.busy) return
     const current = ++attempt
     const startedAt = Date.now()
-    setState({ phase: "signing-in", busy: true, message: "", secondsRemaining: 60 })
+    setState({ phase: "signing-in", busy: true, message: "", secondsRemaining: 600 })
     window.clearTimeout(signInTimer)
     window.clearInterval(signInCountdown)
     signInCountdown = window.setInterval(() => {
       if (current !== attempt) return
-      setState("secondsRemaining", Math.max(0, 60 - Math.floor((Date.now() - startedAt) / 1000)))
+      setState("secondsRemaining", Math.max(0, 600 - Math.floor((Date.now() - startedAt) / 1000)))
     }, 1000)
     signInTimer = window.setTimeout(() => {
       if (current !== attempt) return
@@ -183,7 +183,7 @@ function AWMateAccessGate(props: ParentProps) {
         secondsRemaining: 0,
         message: language.t("awmate.auth.timeout"),
       })
-    }, 60_000)
+    }, 600_000)
 
     try {
       if (!platform.awmateAuthSignIn) throw new Error(language.t("awmate.auth.unavailable"))

@@ -90,11 +90,19 @@ export function Titlebar(props: { verticalTabs?: { mount?: HTMLElement } }) {
     const refresh = () => void platform.awmateAuthStatus?.().then(setAWMateAccount).catch(error => setAWMateAuthError(String(error)))
     refresh()
     window.addEventListener("focus", refresh)
-    // Keep the plan balance live while the gateway burns credits.
-    const timer = window.setInterval(refresh, 30_000)
+    // Keep the plan balance live while the gateway burns credits: a top-up in the
+    // browser shows in the titlebar within ~5s of the user looking at the app.
+    // While the window is in the background nobody can see the balance, so the
+    // cadence backs off to a minute and the focus listener covers the switch back.
+    let timer: number | undefined
+    const schedule = () => {
+      refresh()
+      timer = window.setTimeout(schedule, document.hasFocus() ? 5_000 : 60_000)
+    }
+    schedule()
     onCleanup(() => {
       window.removeEventListener("focus", refresh)
-      window.clearInterval(timer)
+      if (timer !== undefined) window.clearTimeout(timer)
     })
   })
 
